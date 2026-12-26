@@ -1,0 +1,160 @@
+// What a maker does, on the test network: a coin that lives, a line in the book, and the encore.
+import { getAddress, isAddress, parseEther } from "viem";
+import { PAGE, vouchFor } from "../js/book.js";
+import { bookAbi, readBook, readCoin, readCrowd, tokenAbi } from "../js/chain.js";
+import { bytesToHex } from "../js/curve.js";
+import { addressOfCoin, coreAbi, encodeParams, registryAbi, signCreation } from "../js/openfour.js";
+import { recordFromFile, recordFromSignature, recordMessage, recordToFile } from "../js/record.js";
+import { button, clock, el, save, show, wait } from "./ui.js";
+import { chainId, client, connectWallet, network, send, signMessage } from "./wallet.js";
+
+const { book, core, registry, money } = network, RAISE = parseEther("10000");
+const read = (address, abi, functionName, args) => client.readContract({ address, abi, functionName, args });
+
+export async function makersPage(root) {
+  if (!book) return show(root, el("p.paper", "Encore is not on the test network yet. The rehearsal shows how it works."));
+  const coin = el("input", { placeholder: "0x…", spellcheck: false, autocomplete: "off", name: "coin" });
+  show(root, el(".stack", first(coin), second(coin), third()));
+}
+
+/** A list of steps that ticks itself off. */
+function steps(node, names) {
+  const list = el("ul.todo", names.map((name) => el("li", name)));
+  show(node, list);
+  let at = -1;
+  return () => {
+    list.children[at]?.setAttribute("class", "done");
+    list.children[++at]?.setAttribute("class", "now");
+  };
+}
+
+const field = (label, props) => { const input = el("input", { autocomplete: "off", spellcheck: false, ...props }); return [input, el("label", label, input)]; };
+
+/** Make a coin with the connected wallet. With a record, it is one that has our module. */
+async function create({ name, symbol }, presetId, paramsFor = async () => "0x") {
+  const maker = await connectWallet(), requestId = BigInt("0x" + bytesToHex(crypto.getRandomValues(new Uint8Array(8))));
+  const [implementation, deployer] = await Promise.all([read(registry, registryAbi, "getPresetTokenImpl", [presetId]), read(registry, registryAbi, "createDeployer")]);
+  const token = addressOfCoin({ requestId, presetId, maker, implementation, deployer }), params = await paramsFor(token, maker);
+  const until = Math.floor(Date.now() / 1000) + 1800;
+  await send(core, coreAbi, "createToken", await signCreation({ chainId, maker, presetId, requestId, until, name, symbol, raise: RAISE, money, params }));
+  return token;
+}
+
+// 1. A coin that lives
+function first(coin) {
+  const [name, nameLabel] = field("Name", { value: "First Night", maxLength: 40 }), [symbol, symbolLabel] = field("Symbol", { value: "FIRST", maxLength: 10 });
+  const progress = el("div");
+  const go = button("Make it, and buy it all", async () => {
+    const next = steps(progress, ["Make the coin", "Get test dollars", "Allow OpenFour to take them", "Buy the whole sale, so that it graduates to PancakeSwap", "Begin its trial"]);
+    next();
+    const token = await create({ name: name.value, symbol: symbol.value }, BigInt(network.standard)), maker = await connectWallet();
+    next(); await send(money, tokenAbi, "mint", [maker, RAISE * 2n]);
+    next(); await send(money, tokenAbi, "approve", [core, RAISE * 2n]);
+    next(); await send(core, coreAbi, "buyByBudget", [token, RAISE * 2n, 0n, 0n, "0x"]);
+    next(); await send(book, bookAbi, "begin", [token]);
+    next();
+    coin.value = token;
+    coin.dispatchEvent(new Event("input"));
+    progress.append(el("p", "Your coin is ", el("code", token), ". Its trial has begun."));
+  });
+  return el("section.paper", el("h2", "I. A coin that lives"), el("p", "On Four.meme strangers would buy it. Here you do, with play money."),
+    el(".two", nameLabel, symbolLabel), el("p", { style: { "margin-top": "18px" } }, go), progress);
+}
+
+// 2. The book
+function second(coin) {
+  const status = el("p"), progress = el("div");
+  let timer;
+  const look = async () => {
+    clearTimeout(timer);
+    go.hidden = true;
+    const token = coin.value.trim();
+    if (!token) return show(status, "The address of a coin you made.");
+    if (!isAddress(token, { strict: false })) return show(status, "This is not an address.");
+    const [{ maker, seen, line, vouch }, trial] = await Promise.all([readCoin(client, book, getAddress(token)), read(book, bookAbi, "trial")]);
+    const left = seen + Number(trial) - Date.now() / 1000;
+    if (!maker) return show(status, "This coin was not made here.");
+    if (line) return show(status, `It is in the book, on line ${line}.${vouch ? " It is an encore itself." : ""}`);
+    go.hidden = false;
+    go.textContent = seen ? "Enter it" : "Begin its trial";
+    go.disabled = seen > 0 && left > 0;
+    show(status, !seen ? "Its trial has not begun." : left > 0 ? `Its trial ends in ${clock(left)}.` : "Its trial is over. If it lived, you can enter it.");
+    if (left > 0 && seen) timer = setTimeout(look, 1000 * Math.min(5, left + 1));
+  };
+  const go = button("Enter it", async () => {
+    const token = getAddress(coin.value.trim());
+    await connectWallet();
+    if (go.textContent !== "Enter it") { await send(book, bookAbi, "begin", [token]); return look(); }
+    const next = steps(progress, ["Make your record: your wallet signs a message", "Save it to a file", "Put its public half into the book"]), about = { chainId, book, coin: token };
+    next(); const record = recordFromSignature(await signMessage(recordMessage(about)), about);
+    next(); save(`encore-${token.slice(2, 8)}.json`, recordToFile(record));
+    next(); await send(book, bookAbi, "enter", [token, "0x" + bytesToHex(record.key)]);
+    next(); await look();
+    progress.append(el("p", "Keep the file to yourself. Whoever has it can use your record, and can tell which coin is yours. The same wallet can make it again by signing the same message."));
+  });
+  coin.addEventListener("input", () => look().catch((error) => show(status, error.shortMessage ?? error.message)));
+  look();
+  return el("section.paper", el("h2", "II. The book"), el("label", "Your coin", coin), el("p", { style: { "margin-top": "14px" } }, status), el("p", go), progress);
+}
+
+// 3. The encore
+function third() {
+  const file = el("input", { type: "file", accept: ".json,application/json" }), progress = el("div");
+  const [name, nameLabel] = field("Name", { value: "Second Night", maxLength: 40 }), [symbol, symbolLabel] = field("Symbol", { value: "SECOND", maxLength: 10 });
+  const [existing, existingLabel] = field(["Its address ", el("small", "from Four.meme's own answer, or of a coin that exists")], { placeholder: "0x…" });
+
+  /** A roll call that our coin was at, of the last day or two. If there is none, call one. */
+  async function crowdFor(record) {
+    if (record.chainId !== chainId || record.book !== book.toLowerCase()) throw new Error("This record is for another book.");
+    for (let tries = 0; ; tries++) {
+      const { lines, pages, day } = await readBook(client, book), line = lines.findIndex(({ token }) => token.toLowerCase() === record.coin);
+      if (line < 0) throw new Error("This record's coin is not in the book.");
+      const { page, time } = pages[Math.floor(line / PAGE)], now = Number((await client.getBlock()).timestamp);
+      if (lines[line].alive && now - time < 1.8 * day) return readCrowd(client, book, page, time);
+      if (tries) throw new Error("Your coin was not alive at the roll call.");
+      const { seen } = await readCoin(client, book, lines[line].token);
+      if (now < seen + day) throw new Error(`The book looks at your coin again in ${clock(seen + day - now)}. Try then.`);
+      await connectWallet();
+      await send(book, bookAbi, "rollCall", [BigInt(page)]);
+    }
+  }
+  async function prove(token, next) {
+    if (!file.files[0]) throw new Error("Choose your record file first.");
+    const record = recordFromFile(await file.files[0].text()), call = await crowdFor(record);
+    next(); await wait(50); // let the page draw first
+    return { page: call.page, time: call.time, proof: "0x" + bytesToHex(vouchFor(record, { chainId, book, keys: call.keys, living: call.living }, token)) };
+  }
+  const done = (token) => progress.append(el("p", "Done. ", el("a", { href: `#/coin/${token}` }, "See what a buyer sees")));
+
+  const make = button("Make it, with a proof", async () => {
+    const next = steps(progress, ["Find a fresh roll call", "Make the proof, in this page", "Make the coin"]);
+    next();
+    const token = await create({ name: name.value, symbol: symbol.value }, BigInt(network.encore), async (token, maker) => {
+      const old = file.files[0] && await readCoin(client, book, getAddress(recordFromFile(await file.files[0].text()).coin));
+      if (old?.maker === getAddress(maker)) throw new Error("This wallet made the old coin. Switch to a new one, or everybody will know.");
+      const params = encodeParams(await prove(token, next));
+      next();
+      return params;
+    });
+    next();
+    done(token);
+  });
+  const vouch = button("Stand behind it", async () => {
+    if (!isAddress(existing.value.trim(), { strict: false })) throw new Error("This is not an address.");
+    const token = getAddress(existing.value.trim()), next = steps(progress, ["Find a fresh roll call", "Make the proof, in this page", "Send it to the book"]);
+    next();
+    const { page, time, proof } = await prove(token, next);
+    next();
+    await connectWallet();
+    await send(book, bookAbi, "vouch", [token, BigInt(page), BigInt(time), proof]);
+    next();
+    done(token);
+  }, "button.quiet");
+  return el("section.paper", el("h2", "III. Encore"),
+    el("p", "Switch to a new wallet first, one that never got money from the old one. On a real network, use another browser and another connection, too."),
+    el("label", "Your record", file),
+    el(".two", { style: { "margin-top": "22px" } }, el("div", el("h3", "Make a new coin"), el("form", { onsubmit: (event) => event.preventDefault() }, nameLabel, symbolLabel, el("p", make))),
+      el("div", el("h3", "Or stand behind a coin made elsewhere"), el("form", { onsubmit: (event) => event.preventDefault() }, existingLabel, el("p", vouch)))),
+    progress);
+}
+

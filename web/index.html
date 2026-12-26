@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encore: your record, without your name</title>
+<meta name="description" content="Made a Four.meme coin that lived? Launch the next one from a new wallet, and prove that a maker with a record stands behind it. Which maker stays secret.">
+<meta property="og:title" content="Encore">
+<meta property="og:description" content="A new wallet with a proven record behind it. For makers of Four.meme coins.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/"><img src="logo.svg" alt="" width="40" height="40">Encore</a>
+  <nav>
+    <a href="#/rehearsal">Rehearsal</a>
+    <a href="#/coin">Check a coin</a>
+    <a href="#/book">The book</a>
+    <a href="#/makers">For makers</a>
+    <a href="https://github.com/sontrh/encore">Code</a>
+  </nav>
+  <button id="wallet" class="quiet" type="button">Connect wallet</button>
+</header>
+
+<main id="home" data-view>
+  <section class="hero">
+    <div>
+      <h1>Your record, without your name.</h1>
+      <p class="lead">Made a Four.meme coin that lived? Launch the next one from a new wallet, and prove that a maker with a record stands behind it. Which maker stays secret.</p>
+      <p class="buttons"><a class="button" href="#/rehearsal">See a rehearsal</a> <a class="button quiet" href="#/coin">Check a coin</a></p>
+      <p class="small">The rehearsal runs the real contracts in this page. It needs no wallet and no money.</p>
+    </div>
+    <div class="marquee" aria-hidden="true">
+      <div class="board"><span>Tonight</span><b>A new coin</b><span>by one of 17 makers whose coin lived</span><img src="mask.svg" alt=""></div>
+    </div>
+  </section>
+
+  <section class="paper">
+    <h2>On Four.meme, your wallet is your name</h2>
+    <div class="columns">
+    <p>Everybody can see who made a coin. So a maker whose coin did well cannot make another in peace. Bots watch the wallet and buy the new coin in its first second, and strangers follow every move.</p>
+    <p>The way out is a new wallet. But a new wallet looks just like the thousands that made a coin today and will be gone tomorrow. You can keep your record or your privacy. Encore lets you keep both.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>How it goes</h2>
+    <ol class="steps">
+      <li><b>Your coin lives.</b> It graduates, and for a month there is real money in its pool and most of the coins stay in people's hands. The contract goes by the average of every second, so pumping it for a while does not help.</li>
+      <li><b>You enter the book.</b> The wallet that made the coin puts a public key in. The secret half is your record. That wallet has nothing more to do.</li>
+      <li><b>The roll is called.</b> Every day, anybody can have the contract check who in the book is still alive. The living coins are the crowd you stand in.</li>
+      <li><b>Encore.</b> A new wallet makes a new coin. With it comes a proof: "one of these living coins is mine, and I never used it before". The contract checks it, and cannot tell which one.</li>
+    </ol>
+  </section>
+
+  <section class="paper">
+    <h2>Who can see what</h2>
+    <table>
+      <thead><tr><th></th><th>Sees</th><th>Cannot tell</th></tr></thead>
+      <tbody>
+        <tr><th>Buyers, bots, anyone on chain</th><td>who is in the book; that one of its living coins stands behind the new one</td><td>which one</td></tr>
+        <tr><th>The other makers in the book</th><td>the same</td><td>which one, except that it is not theirs</td></tr>
+        <tr><th>Four.meme</th><td>the same, and the internet address that asked for the new coin</td><td>which old coin it belongs to, unless you use the same connection for both</td></tr>
+        <tr><th>Whoever gets your record file</th><td>which coin is yours, and can use the record in your place</td><td>nothing. Keep that file safe</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="two">
+    <div class="paper">
+      <h2>What an encore says</h2>
+      <ul>
+        <li>Somebody whose coin lived stands behind this one.</li>
+        <li>They can do that for one coin only, until this one has lived too.</li>
+      </ul>
+    </div>
+    <div class="paper">
+      <h2>What it does not say</h2>
+      <ul>
+        <li>That the new coin will live. Nobody can say that.</li>
+        <li>That a coin without an encore is bad. Every maker starts with none.</li>
+        <li>That the record was not sold. It is a secret number, and those can change hands.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<main id="rehearsal" data-view hidden>
+  <h1>Rehearsal</h1>
+  <p class="lead">You and twenty made-up makers, from the first coin to the encore. The contracts are the real ones and run in this page. Four.meme and PancakeSwap are stand-ins.</p>
+  <div id="play"></div>
+</main>
+
+<main id="coin" data-view hidden>
+  <h1>Check a coin</h1>
+  <p class="lead">Is there a record behind it? This page asks the contract, and then checks the proof again by itself.</p>
+  <div id="coin-page"></div>
+</main>
+
+<main id="book" data-view hidden>
+  <h1>The book</h1>
+  <p class="lead">Every coin that lived and was entered by its maker. A lit bulb means that it was alive at the last roll call.</p>
+  <div id="book-page"></div>
+</main>
+
+<main id="makers" data-view hidden>
+  <h1>For makers</h1>
+  <p class="lead">On BNB Testnet, on a copy of OpenFour, with play money. You need a little test BNB for gas.</p>
+  <div id="makers-page"></div>
+</main>
+
+<footer>
+  <p>Encore has not been audited. It runs on BNB Testnet. An entry for the <a href="https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon">BNB Privacy Hackathon</a>, and not a part of Four.meme. <a href="https://github.com/sontrh/encore">Source code</a>, MIT.</p>
+</footer>
+<div id="toast" role="status"></div>
+</body>
+</html>

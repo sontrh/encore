@@ -1,0 +1,14 @@
+{
+  "97": {
+    "name": "BNB Testnet",
+    "rpc": ["https://bsc-testnet-rpc.publicnode.com", "https://bsc-testnet.drpc.org", "https://data-seed-prebsc-1-s1.bnbchain.org:8545"],
+    "explorer": "https://testnet.bscscan.com",
+    "book": "",
+    "module": "",
+    "registry": "",
+    "core": "",
+    "standard": "1778027615722",
+    "encore": "",
+    "money": ""
+  }
+}

@@ -1,0 +1,117 @@
+// Reading the book, for the site and for the bots. Only views: free nodes do not keep old logs.
+import { createPublicClient, fallback, http, parseAbi } from "viem";
+import { bscTestnet } from "viem/chains";
+import { hexToBytes } from "./curve.js";
+import { PAGE } from "./book.js";
+import { coreAbi, customDataOf, moduleAbi } from "./openfour.js";
+import networks from "./networks.json" with { type: "json" };
+
+export { networks };
+export const ZERO = "0x0000000000000000000000000000000000000000";
+
+export const bookAbi = parseAbi([
+  "function trial() view returns (uint256)",
+  "function day() view returns (uint256)",
+  "function openFour() view returns (address)",
+  "function floorOf(address money) view returns (uint256)",
+  "function count() view returns (uint256 entered, uint256 vouched)",
+  "function lines(uint256 from, uint256 to) view returns (address[] tokens, bytes[] keys)",
+  "function encores(uint256) view returns (address)",
+  "function coins(address token) view returns (uint256 sum, address pair, uint40 seen, bool first, bool alive, uint128 least, uint128 most, uint32 line, uint32 page, uint40 time, uint16 crowd)",
+  "function living(uint256 page, uint256 time) view returns (uint256)",
+  "function lastCall(uint256 page) view returns (uint256)",
+  "function facts(address token) view returns (address maker, address money)",
+  "function held(address token) view returns (uint256 money, uint256 own)",
+  "function begin(address token)",
+  "function enter(address token, bytes key)",
+  "function rollCall(uint256 page)",
+  "function vouch(address token, uint256 page, uint256 time, bytes proof)",
+  "error UnknownCoin()", "error MoneyNotAccepted()", "error NoPool()", "error NotYourCoin()", "error TooEarly()", "error NotAlive()",
+  "error AlreadyEntered()", "error BadKey()", "error NoSuchPage()", "error OldRollCall()", "error CrowdTooSmall()",
+  "error AlreadyVouched()", "error RecordUsed()", "error BadProof()", "error PrecompileFailed()",
+  "error NoRecord()", "error OnlyOpenFour()",
+]);
+
+export const tokenAbi = parseAbi([
+  "function name() view returns (string)",
+  "function symbol() view returns (string)",
+  "function totalSupply() view returns (uint256)",
+  "function balanceOf(address) view returns (uint256)",
+  "function allowance(address, address) view returns (uint256)",
+  "function approve(address, uint256) returns (bool)",
+  "function mint(address, uint256)",
+]);
+
+export function connect(chainId = 97, url) {
+  const transport = url ? http(url) : fallback(networks[chainId].rpc.map((each) => http(each, { timeout: 12_000 })));
+  return createPublicClient({ chain: bscTestnet, transport, batch: { multicall: true }, pollingInterval: 1_000 });
+}
+
+const reader = (client, address, abi) => (functionName, ...args) => client.readContract({ address, abi, functionName, args });
+
+const inPages = async (count, size, read) => {
+  const pages = [];
+  for (let from = 0; from < count; from += size) pages.push(read(BigInt(from), BigInt(Math.min(from + size, count))));
+  return Promise.all(pages);
+};
+
+/** The whole book: its lines, the last roll call of each page, and the coins that somebody in it stands behind. */
+export async function readBook(client, book) {
+  const read = reader(client, book, bookAbi);
+  const [[entered, vouched], trial, day] = await Promise.all([read("count"), read("trial"), read("day")]);
+  const pages = await Promise.all(Array.from({ length: Math.ceil(Number(entered) / PAGE) }, async (_, page) => {
+    const time = await read("lastCall", BigInt(page));
+    return { page, time: Number(time), living: time ? await read("living", BigInt(page), time) : 0n };
+  }));
+  const parts = await inPages(Number(entered), 200, (from, to) => read("lines", from, to));
+  const tokens = parts.flatMap(([part]) => part), keys = parts.flatMap(([, part]) => part);
+  const lines = tokens.map((token, line) => {
+    const { living } = pages[Math.floor(line / PAGE)];
+    return { line, token, key: hexToBytes(keys[line].slice(2)), alive: Boolean((living >> BigInt(line % PAGE)) & 1n) };
+  });
+  return { book, trial: Number(trial), day: Number(day), pages, lines, vouched: Number(vouched) };
+}
+
+/** The newest coins with somebody behind them. */
+export async function readEncores(client, book, count, newest = 24) {
+  const from = Math.max(0, count - newest), read = reader(client, book, bookAbi);
+  return (await Promise.all(Array.from({ length: count - from }, (_, i) => read("encores", BigInt(from + i))))).reverse();
+}
+
+export async function readNames(client, tokens) {
+  const read = async (token, functionName) => {
+    try { return await client.readContract({ address: token, abi: tokenAbi, functionName }); } catch { return ""; }
+  };
+  return Promise.all(tokens.map(async (token) => {
+    const [name, symbol] = await Promise.all([read(token, "name"), read(token, "symbol")]);
+    return { token, name, symbol: symbol || "?" };
+  }));
+}
+
+/** What the book has on one coin, and who made it. `maker` is undefined if it is no coin of Four.meme's. */
+export async function readCoin(client, book, token) {
+  const read = reader(client, book, bookAbi);
+  const [[, pair, seen, , alive, least, most, line, page, time, crowd], facts, held] = await Promise.all([
+    read("coins", token), read("facts", token).catch(() => []), read("held", token).catch(() => [0n, 0n]),
+  ]);
+  return {
+    token, maker: facts[0], money: facts[1], pair, seen: Number(seen), alive, least, most, line: Number(line),
+    held: held[0], own: held[1], vouch: crowd ? { page: Number(page), time: Number(time), crowd: Number(crowd) } : undefined,
+  };
+}
+
+/** The crowd at one roll call: which coins were alive, and their keys. */
+export async function readCrowd(client, book, page, time) {
+  const read = reader(client, book, bookAbi);
+  const [[entered], living] = await Promise.all([read("count"), read("living", BigInt(page), BigInt(time))]);
+  const from = page * PAGE, to = Math.min(from + PAGE, Number(entered));
+  const [tokens, keys] = await read("lines", BigInt(from), BigInt(to));
+  return { page, time, living, tokens, keys: keys.map((key) => hexToBytes(key.slice(2))) };
+}
+
+/** The proof that a coin was made with, if its preset has our module. */
+export async function readParams(client, openFour, token) {
+  const module = customDataOf(await client.readContract({ address: openFour, abi: coreAbi, functionName: "tokens", args: [token] }));
+  if (module === ZERO) return undefined;
+  return client.readContract({ address: module, abi: moduleAbi, functionName: "getInitParams" }).catch(() => undefined);
+}

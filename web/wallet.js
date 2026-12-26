@@ -1,0 +1,47 @@
+// The visitor's wallet, through the interface every browser wallet offers.
+import { createWalletClient, custom, numberToHex } from "viem";
+import { bscTestnet } from "viem/chains";
+import { connect, networks } from "../js/chain.js";
+import { $, short } from "./ui.js";
+
+const chain = bscTestnet;
+export const network = networks[chain.id], chainId = chain.id, client = connect(chain.id);
+let provider = window.ethereum, account;
+window.addEventListener("eip6963:announceProvider", ({ detail }) => { provider ??= detail.provider; });
+window.dispatchEvent(new Event("eip6963:requestProvider"));
+
+const changed = (accounts) => {
+  account = accounts[0];
+  $("#wallet").textContent = account ? short(account) : "Connect wallet";
+};
+
+/** The address in use, after asking for one if there is none yet. */
+export async function connectWallet() {
+  if (!provider) throw new Error("No wallet found in this browser. The rehearsal needs none.");
+  if (!account) provider.on?.("accountsChanged", changed);
+  changed(await provider.request({ method: "eth_requestAccounts" }));
+  const wanted = numberToHex(chain.id);
+  if (await provider.request({ method: "eth_chainId" }) !== wanted) {
+    try {
+      await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: wanted }] });
+    } catch (error) {
+      if (error.code === 4001) throw error;
+      await provider.request({ method: "wallet_addEthereumChain", params: [{
+        chainId: wanted, chainName: network.name, nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 },
+        rpcUrls: [network.rpc[0]], blockExplorerUrls: [network.explorer],
+      }] });
+    }
+  }
+  return account;
+}
+
+const wallet = () => createWalletClient({ account, chain, transport: custom(provider) });
+export const signMessage = (message) => wallet().signMessage({ message });
+
+/** Send a call if a dry run says it works, and wait until it is in a block. */
+export async function send(address, abi, functionName, args) {
+  const { request } = await client.simulateContract({ account, address, abi, functionName, args });
+  const receipt = await client.waitForTransactionReceipt({ hash: await wallet().writeContract(request), timeout: 120_000 });
+  if (receipt.status !== "success") throw new Error("The transaction failed.");
+  return receipt;
+}
