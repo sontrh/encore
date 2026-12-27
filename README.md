@@ -182,7 +182,7 @@ forge test --match-path "test/fork/*"      # against the real Four.meme, on copi
 - **The contracts**, 73 tests: the trial, the roll, the proof, the mask and the module. Proofs come from the page's code and from a second prover written in Solidity. Some of the tests draw random numbers: honest proofs, proofs with one byte changed, and pools traded at random, whose averages are worked out a second way.
 - **The JavaScript**, 14 tests: records, proofs, and the seal of a mask, with one that will not open and one with the wrong secret inside.
 - **On copies of BNB Testnet and BNB Chain**, 6 tests: the whole story on Four.meme's real OpenFour with PancakeSwap's real pools, the cost of a fake record, and real coins of both launchers, living and dead.
-- **End to end**, with a real browser: `npm run e2e` plays the rehearsal, and then the whole site on a copy of BNB Testnet, with the same scripts that deploy the real thing. In both it waits until a mask falls.
+- **End to end**, with a real browser: `npm run e2e` plays the rehearsal, and then the whole site on a copy of BNB Testnet, with the same scripts that deploy the real thing. In both it waits until a mask falls. The wallet in it treats the page as MetaMask does, and its owner says no half way, closes the page, and picks the wrong account.
 - **Do the tests notice?** The contracts were broken on purpose in 75 ways, one at a time: a missing equation in the proof, a record used twice, an average taken the wrong way round. The tests caught every one.
 
 ## Limits, and how it could be misused

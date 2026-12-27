@@ -2,11 +2,11 @@
 // sees. The chain is a copy of BNB Testnet with OpenFour's real contracts on it. Takes about four minutes.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { numberToHex } from "viem";
 import { readBook, readCoin, readEncores } from "../../js/chain.js";
 import { timeOf } from "../../js/drand.js";
 import { openSite } from "./browser.mjs";
 import { pause, setStage } from "./stage.mjs";
+import { giveWallet } from "./wallet.mjs";
 
 const stage = await setStage({ size: 16 }), { client, person, log, network: { book } } = stage;
 execFileSync(process.execPath, [new URL("../../web/build.mjs", import.meta.url).pathname], { env: { ...process.env, NETWORKS: stage.networkFile }, stdio: "inherit" });
@@ -14,24 +14,22 @@ const { page, errors, url, close } = await openSite(8572);
 const shot = async (name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
 const press = (name) => page.getByRole("button", { name, exact: true }).click();
 
-// A wallet, as browsers offer them. It says yes to everything, and it can switch to another account.
-const known = await person("0.05", "known"), fresh = await person("0.05", "fresh");
-let current = known;
-await page.exposeFunction("askWallet", async (method, params = []) => {
-  if (method === "eth_requestAccounts" || method === "eth_accounts") return [current.account.address];
-  if (method === "eth_chainId") return numberToHex(97);
-  if (method === "personal_sign") return current.account.signMessage({ message: { raw: params[0] } });
-  if (method === "eth_sendTransaction") return current.wallet.sendTransaction({ to: params[0].to, data: params[0].data, gas: BigInt(params[0].gas) });
-  return client.request({ method, params });
-});
-await page.addInitScript(() => { window.ethereum = { request: ({ method, params }) => window.askWallet(method, params), on() {} }; });
+const known = await person("0.05", "known"), fresh = await person("0.05", "fresh"), wallet = await giveWallet(page, [known, fresh], { chainId: 97, client });
 
 await page.goto(`${url}#/makers`);
 const [first, second, third] = [0, 1, 2].map((i) => page.locator("#makers .paper").nth(i));
 await first.getByLabel("Name").fill("Seen in a browser");
 await first.getByLabel("Symbol").fill("SEEN");
+// Somebody says no half way, and closes the page. It goes on with the same coin.
+wallet.no.add(4);
+await press("Make it, and buy it all");
+await page.getByText("User rejected the request").waitFor({ timeout: 60_000 });
+await page.reload();
+await page.getByText("Its trial has not begun.").waitFor();
+assert.equal(await first.getByLabel("Name").inputValue(), "Seen in a browser");
 await press("Make it, and buy it all");
 await page.getByText("Its trial has begun.").waitFor({ timeout: 180_000 });
+assert.equal(wallet.sent.length, 5, "each step once: the coin, the money, the approval, the purchase, the trial");
 const old = await second.getByLabel("Your coin").inputValue();
 assert.equal((await readCoin(client, book, old)).maker, known.account.address);
 log("a coin that sold out:", old);
@@ -44,15 +42,20 @@ await shot("makers");
 
 // Too early: nobody has looked at the coin again yet.
 await third.locator("input[type=file]").setInputFiles(await file.path());
+wallet.using = 1;
 await press("Make it, with a proof");
-await page.getByText(/^(The book looks at your coin again in|This wallet made the old coin)/).waitFor();
+await page.getByText(/^The book looks at your coin again in/).waitFor();
 for (;; await pause(2)) if ((await readBook(client, book)).lines.at(-1).alive) break;
 log("the bot called the roll, and it is alive");
 
-// The wallet that made the old coin is not the one to use.
+// The wallet that made the old coin is not the one to use. The page asks for another, because a wallet does not tell a
+// page about accounts that it has not seen before.
+wallet.using = 0;
+await page.locator("#wallet").click();
+await page.waitForFunction((end) => document.querySelector("#wallet").textContent.toLowerCase().endsWith(end), known.account.address.slice(-4).toLowerCase());
 await press("Make it, with a proof");
-await page.getByText("This wallet made the old coin.").waitFor();
-current = fresh;
+await page.getByText("This wallet made a coin that is in the book.").waitFor();
+wallet.using = 1;
 await third.getByLabel("Name").fill("Nobody knows");
 await third.getByLabel("Symbol").fill("WHO");
 await page.evaluate(() => { document.querySelector("select[name=mask]").options[0].value = 75; }); // seconds, instead of 30 days

@@ -7,16 +7,21 @@ import { roundAt } from "../js/drand.js";
 import { addressOfCoin, coreAbi, encodeParams, registryAbi, signCreation } from "../js/openfour.js";
 import { recordFromFile, recordFromSignature, recordMessage, recordToFile } from "../js/record.js";
 import { button, clock, el, helper, save, show } from "./ui.js";
-import { chainId, client, connectWallet, network, send, signMessage } from "./wallet.js";
+import { chainId, chooseWallet, client, connectWallet, network, send, signMessage } from "./wallet.js";
 
 const { book, core, registry, money } = network, RAISE = parseEther("10000");
 const read = (address, abi, functionName, args) => client.readContract({ address, abi, functionName, args });
 let worker;
 
+const STORE = `encore-coins-${book}`;
+/** The coins that were made in this browser, the newest first. Free nodes do not keep the old logs that would tell. */
+const mine = () => { try { return JSON.parse(localStorage.getItem(STORE)) ?? []; } catch { return []; } };
+const keep = (coin) => { try { localStorage.setItem(STORE, JSON.stringify([coin, ...mine().filter(({ token }) => token !== coin.token)])); } catch { /* a browser that keeps nothing */ } };
+
 export async function makersPage(root) {
   if (!book) return show(root, el("p.paper", "Encore is not on the test network yet. The rehearsal shows how it works."));
-  const coin = el("input", { placeholder: "0x…", spellcheck: false, autocomplete: "off", name: "coin" });
-  show(root, el(".stack", first(coin), second(coin), third()));
+  const coins = mine(), coin = el("input", { placeholder: "0x…", spellcheck: false, autocomplete: "off", name: "coin", list: "mine", value: coins[0]?.token ?? "" });
+  show(root, el(".stack", first(coin), second(coin), third(), el("datalist", { id: "mine" }, coins.map(({ token, symbol }) => el("option", { value: token }, symbol)))));
 }
 
 /** A list of steps that ticks itself off. */
@@ -44,17 +49,23 @@ async function create({ name, symbol, requestId = BigInt("0x" + bytesToHex(crypt
 
 // 1. A coin that lives
 function first(coin) {
-  const [name, nameLabel] = field("Name", { value: "First Night", maxLength: 40 }), [symbol, symbolLabel] = field("Symbol", { value: "FIRST", maxLength: 10 });
+  // Somebody who closed the page half way, or said no in their wallet, goes on with the same coin.
+  const half = (what) => mine().find(({ begun, ...each }) => !begun && (!what || Object.keys(what).every((key) => each[key] === what[key]))), started = half();
+  const [name, nameLabel] = field("Name", { value: started?.name ?? "First Night", maxLength: 40 }), [symbol, symbolLabel] = field("Symbol", { value: started?.symbol ?? "FIRST", maxLength: 10 });
   const progress = el("div");
   const go = button("Make it, and buy it all", async () => {
     const next = steps(progress, ["Make the coin", "Get test dollars", "Allow OpenFour to take them", "Buy the whole sale, so that it graduates to PancakeSwap", "Begin its trial"]);
     next();
-    const token = await create({ name: name.value, symbol: symbol.value }, BigInt(network.standard)), maker = await connectWallet();
-    next(); await send(money, tokenAbi, "mint", [maker, RAISE * 2n]);
-    next(); await send(money, tokenAbi, "approve", [core, RAISE * 2n]);
-    next(); await send(core, coreAbi, "buyByBudget", [token, RAISE * 2n, 0n, 0n, "0x"]);
+    const maker = getAddress(await connectWallet()), what = { maker, name: name.value, symbol: symbol.value }, old = half(what), token = old?.token ?? await create(what, BigInt(network.standard));
+    keep({ token, ...what });
+    const has = (functionName, ...args) => read(money, tokenAbi, functionName, [maker, ...args]);
+    const sold = old && await client.simulateContract({ account: maker, address: book, abi: bookAbi, functionName: "begin", args: [token] }).then(() => true, () => false);
+    next(); if (!sold && await has("balanceOf") < RAISE * 2n) await send(money, tokenAbi, "mint", [maker, RAISE * 2n]);
+    next(); if (!sold && await has("allowance", core) < RAISE * 2n) await send(money, tokenAbi, "approve", [core, RAISE * 2n]);
+    next(); if (!sold) await send(core, coreAbi, "buyByBudget", [token, RAISE * 2n, 0n, 0n, "0x"]);
     next(); await send(book, bookAbi, "begin", [token]);
     next();
+    keep({ token, ...what, begun: true });
     coin.value = token;
     coin.dispatchEvent(new Event("input"));
     progress.append(el("p", "Your coin is ", el("code", token), ". Its trial has begun."));
@@ -113,24 +124,35 @@ function third() {
   const DAY = 86_400, mask = el("select", { name: "mask" }, [[30 * DAY, "falls in 30 days"], [7 * DAY, "falls in 7 days"], [365 * DAY, "falls in a year"], [600, "falls in ten minutes, to see it happen"], [0, "stays on"]].map(([value, text]) => el("option", { value }, text)));
   const [existing, existingLabel] = field(["Its address ", el("small", "from Four.meme's own answer, or of a coin that exists")], { placeholder: "0x…" });
 
+  async function recordGiven() {
+    if (!file.files[0]) throw new Error("Choose your record file first.");
+    const record = recordFromFile(await file.files[0].text());
+    if (record.chainId !== chainId || record.book !== book.toLowerCase()) throw new Error("This record is for another book.");
+    return record;
+  }
+  /** Nobody may send a proof from a wallet that made one of the coins in the crowd: everybody would know whose proof it
+   *  is. If the wallet in use did, the visitor is asked for another. */
+  async function newWallet(record) {
+    const { lines } = await readBook(client, book), at = lines.findIndex(({ token }) => token.toLowerCase() === record.coin), page = Math.floor(at / PAGE);
+    if (at < 0) throw new Error("This record's coin is not in the book.");
+    const facts = await Promise.all(lines.slice(page * PAGE, (page + 1) * PAGE).map(({ token }) => read(book, bookAbi, "facts", [token])));
+    const isNew = (account) => !facts.some(([maker]) => maker === getAddress(account));
+    if (!isNew(await connectWallet()) && !isNew(await chooseWallet(isNew))) throw new Error("This wallet made a coin that is in the book. Take a new one, or everybody will know who you are.");
+  }
   /** A roll call that our coin was at, of the last day or two. If there is none, call one. */
   async function crowdFor(record) {
-    if (record.chainId !== chainId || record.book !== book.toLowerCase()) throw new Error("This record is for another book.");
     for (let tries = 0; ; tries++) {
       const { lines, pages, day } = await readBook(client, book), line = lines.findIndex(({ token }) => token.toLowerCase() === record.coin);
-      if (line < 0) throw new Error("This record's coin is not in the book.");
       const { page, time } = pages[Math.floor(line / PAGE)], now = Number((await client.getBlock()).timestamp);
       if (lines[line].alive && now - time < 1.8 * day) return readCrowd(client, book, page, time);
       if (tries) throw new Error("Your coin was not alive at the roll call.");
       const { seen } = await readCoin(client, book, lines[line].token);
       if (now < seen + day) throw new Error(`The book looks at your coin again in ${clock(seen + day - now)}. Try then.`);
-      await connectWallet();
       await send(book, bookAbi, "rollCall", [BigInt(page)]);
     }
   }
-  async function prove(token, next) {
-    if (!file.files[0]) throw new Error("Choose your record file first.");
-    const record = recordFromFile(await file.files[0].text()), call = await crowdFor(record), left = Number(mask.value);
+  async function prove(record, token, next) {
+    const call = await crowdFor(record), left = Number(mask.value);
     next();
     worker ??= helper("proof-worker.js");
     const { proof, mask: { round, seal } } = await worker.ask("prove", record, { chainId, book, keys: call.keys, living: call.living }, token, left && roundAt(Date.now() / 1000 + left));
@@ -141,14 +163,14 @@ function third() {
 
   let ahead; // a coin whose proof is in the book already, if making the coin itself did not work out
   const make = button("Make it, with a proof", async () => {
+    const record = await recordGiven();
+    await newWallet(record);
     const dated = Number(mask.value) > 0, coin = ahead ?? { name: name.value, symbol: symbol.value };
     const next = steps(progress, ["Find a fresh roll call", dated ? "Make the proof and the seal, in this page" : "Make the proof, in this page", dated && "Send both to the book", "Make the coin"].filter(Boolean));
     next();
     const token = await create(coin, BigInt(network.encore), async (token, maker, requestId) => {
       if (ahead) { next(); next(); next(); return "0x"; }
-      const old = file.files[0] && await readCoin(client, book, getAddress(recordFromFile(await file.files[0].text()).coin));
-      if (old?.maker === getAddress(maker)) throw new Error("This wallet made the old coin. Switch to a new one, or everybody will know.");
-      const papers = await prove(token, next);
+      const papers = await prove(record, token, next);
       next();
       if (!papers.round) return encodeParams(papers);
       await toBook(token, papers);
@@ -162,17 +184,19 @@ function third() {
   });
   const vouch = button("Stand behind it", async () => {
     if (!isAddress(existing.value.trim(), { strict: false })) throw new Error("This is not an address.");
+    const record = await recordGiven();
+    await newWallet(record);
     const token = getAddress(existing.value.trim()), next = steps(progress, ["Find a fresh roll call", "Make the proof, in this page", "Send it to the book"]);
     next();
-    const papers = await prove(token, next);
+    const papers = await prove(record, token, next);
     next();
-    await connectWallet();
     await toBook(token, papers);
     next();
     done(token);
   }, "button.quiet");
   return el("section.paper", el("h2", "III. Encore"),
-    el("p", "Switch to a new wallet first, one that never got money from the old one. On a real network, use another browser and another connection, too."),
+    el("p", "This has to come from a new wallet, one that never got money from the old one. The page asks for it. On a real network, use another browser and another connection, too."),
+    el("p.small", "To try it out here, you can send the new wallet a little test BNB from the old one."),
     el(".two", el("label", "Your record", file), el("label", "Your mask", mask)),
     el("p.small", "A mask with a date falls by itself. From that day on everybody can see which coin was yours, and you cannot put it off. Buyers have a reason to like that."),
     el(".two", { style: { "margin-top": "22px" } }, el("div", el("h3", "Make a new coin"), el("form", { onsubmit: (event) => event.preventDefault() }, nameLabel, symbolLabel, el("p", make))),
