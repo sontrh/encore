@@ -10,6 +10,10 @@
   <a href="https://github.com/sontrh/encore/actions/workflows/ci.yml"><img src="https://github.com/sontrh/encore/actions/workflows/ci.yml/badge.svg" alt="ci"></a>
 </p>
 
+<p align="center">
+  <img src="docs/story.jpg" alt="How it works, in four pictures. 1: A coin on Four.meme has to live for a month. 2: Then its maker signs the book of living coins. 3: From a new wallet: one of these is mine. 4: On the date that was set, the mask falls." width="860">
+</p>
+
 Encore is for people who make coins on [Four.meme](https://four.meme). If a coin of yours lived, you enter it in a public book, with a key. Later you make a new coin from a new wallet, and a zero-knowledge proof says "one of these living coins is mine, and I never used it before". It does not say which one.
 
 You can also set a date for your mask to fall. On that day everybody learns which coin was yours. Nobody has to be asked, and nobody can stop it, not even you.
@@ -55,6 +59,8 @@ How nearly? On 26 December 2026 we went through every PancakeSwap V2 pool on BNB
 | Wallets that made them | 299 |
 
 So a record is rare, it is worth something to buyers, and today it cannot be shown without giving the wallet away. Those 299 wallets are who Encore is for, and they would be a crowd worth hiding in.
+
+**For Four.meme** this means that the makers it most wants to keep can come back without being hunted, and that buyers have more to go by than a ticker.
 
 <sub>1. Those with an address that ends in 4444 or ffff, as Four.meme's do, and with a pool in the money they were sold for. 2. With $5,000 as the least, by the pool's balance at that moment instead of a month's average. With $3,000 it is 490 coins of 370 wallets.</sub>
 
