@@ -139,7 +139,7 @@ function third() {
     if (at < 0) throw new Error("This record's coin is not in the book.");
     const facts = await Promise.all(lines.slice(page * PAGE, (page + 1) * PAGE).map(({ token }) => read(book, bookAbi, "facts", [token])));
     const isNew = (account) => !facts.some(([maker]) => maker === getAddress(account));
-    if (!isNew(await connectWallet()) && !isNew(await chooseWallet(isNew))) throw new Error("This wallet made a coin that is in the book. Take a new one, or everybody will know who you are.");
+    if (!isNew(await connectWallet()) && !isNew(await chooseWallet(isNew))) throw new Error("This wallet made a coin that is in the book. Take a new one, or everybody will know who you are. In your wallet's window, press the account to pick another.");
   }
   /** A roll call that our coin was at, of the last day or two. If there is none, call one. */
   async function crowdFor(record) {
