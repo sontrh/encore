@@ -44,6 +44,10 @@ export function save(name, text) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
+/** Not every browser lets a page write to the clipboard. */
+export async function copy(text) {
+  try { await navigator.clipboard.writeText(text); } catch { prompt("Copy this:", text); }
+}
 
 /** A button that is busy while its action runs, and says what went wrong. */
 export function button(text, action, kind = "button") {

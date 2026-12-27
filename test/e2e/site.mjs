@@ -2,6 +2,7 @@
 // sees. The chain is a copy of BNB Testnet with OpenFour's real contracts on it. Takes about four minutes.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
 import { readBook, readCoin, readEncores } from "../../js/chain.js";
 import { timeOf } from "../../js/drand.js";
 import { openSite } from "./browser.mjs";
@@ -23,6 +24,7 @@ await first.getByLabel("Symbol").fill("SEEN");
 // Somebody says no half way, and closes the page. It goes on with the same coin.
 wallet.no.add(4);
 await press("Make it, and buy it all");
+await wallet.pickWrong(() => press("Make it, and buy it all"));
 await page.getByText("User rejected the request").waitFor({ timeout: 60_000 });
 await page.reload();
 await page.getByText("Its trial has not begun.").waitFor();
@@ -36,6 +38,11 @@ log("a coin that sold out:", old);
 await page.getByText("Its trial is over.").waitFor({ timeout: 180_000 });
 const [file] = await Promise.all([page.waitForEvent("download"), press("Enter it")]);
 await page.getByText("Keep the file to yourself.").waitFor();
+await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+await press("Copy the record");
+await page.getByText("Paste it where the page asks").waitFor();
+const copied = await page.evaluate(() => navigator.clipboard.readText());
+assert.equal(copied, fs.readFileSync(await file.path(), "utf8"));
 assert.equal((await readCoin(client, book, old)).line, 17);
 log("it is in the book");
 await shot("makers");
@@ -44,6 +51,7 @@ await shot("makers");
 await third.locator("input[type=file]").setInputFiles(await file.path());
 wallet.using = 1;
 await press("Make it, with a proof");
+await wallet.pick();
 await page.getByText(/^The book looks at your coin again in/).waitFor();
 for (;; await pause(2)) if ((await readBook(client, book)).lines.at(-1).alive) break;
 log("the bot called the roll, and it is alive");
@@ -52,14 +60,19 @@ log("the bot called the roll, and it is alive");
 // page about accounts that it has not seen before.
 wallet.using = 0;
 await page.locator("#wallet").click();
+await wallet.pick();
 await page.waitForFunction((end) => document.querySelector("#wallet").textContent.toLowerCase().endsWith(end), known.account.address.slice(-4).toLowerCase());
 await press("Make it, with a proof");
+await wallet.pick();
 await page.getByText("This wallet made a coin that is in the book.").waitFor();
 wallet.using = 1;
+await third.locator("input[type=file]").setInputFiles([]); // no file this time, as inside a wallet's app
+await third.getByLabel("Your record, pasted").fill(copied);
 await third.getByLabel("Name").fill("Nobody knows");
 await third.getByLabel("Symbol").fill("WHO");
 await page.evaluate(() => { document.querySelector("select[name=mask]").options[0].value = 75; }); // seconds, instead of 30 days
 await press("Make it, with a proof");
+await wallet.pick();
 await page.getByText("See what a buyer sees").waitFor({ timeout: 180_000 });
 const [encore] = await readEncores(client, book, 1), coin = await readCoin(client, book, encore);
 assert.equal(coin.maker, fresh.account.address);

@@ -15,7 +15,7 @@ const FORK = process.env.BSC_TESTNET_RPC ?? "https://bsc-testnet-rpc.publicnode.
 const REGISTRY = "0xE5014c0616e528B0ABF7CC120A58032c1FbE7060"; // Four.meme's own, on BNB Testnet
 export const pause = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 
-export async function setStage({ port = 8570, size = 18 } = {}) {
+export async function setStage({ port = 8576, size = 18 } = {}) {
   const rpc = `http://127.0.0.1:${port}`, children = [], began = Date.now(), bot = (name) => new URL(`../../bot/${name}.mjs`, import.meta.url).pathname;
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "encore-")), networkFile = path.join(folder, "networks.json");
   const log = (...words) => console.log(`${((Date.now() - began) / 1000).toFixed(0).padStart(4)}s`, ...words);

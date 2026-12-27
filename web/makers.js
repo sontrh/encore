@@ -6,7 +6,7 @@ import { bytesToHex } from "../js/curve.js";
 import { roundAt } from "../js/drand.js";
 import { addressOfCoin, coreAbi, encodeParams, registryAbi, signCreation } from "../js/openfour.js";
 import { recordFromFile, recordFromSignature, recordMessage, recordToFile } from "../js/record.js";
-import { button, clock, el, helper, save, show } from "./ui.js";
+import { button, clock, copy, el, helper, save, show, toast } from "./ui.js";
 import { chainId, chooseWallet, client, connectWallet, network, send, signMessage } from "./wallet.js";
 
 const { book, core, registry, money } = network, RAISE = parseEther("10000");
@@ -56,7 +56,7 @@ function first(coin) {
   const go = button("Make it, and buy it all", async () => {
     const next = steps(progress, ["Make the coin", "Get test dollars", "Allow OpenFour to take them", "Buy the whole sale, so that it graduates to PancakeSwap", "Begin its trial"]);
     next();
-    const maker = getAddress(await connectWallet()), what = { maker, name: name.value, symbol: symbol.value }, old = half(what), token = old?.token ?? await create(what, BigInt(network.standard));
+    const maker = await connectWallet(), what = { maker, name: name.value, symbol: symbol.value }, old = half(what), token = old?.token ?? await create(what, BigInt(network.standard));
     keep({ token, ...what });
     const has = (functionName, ...args) => read(money, tokenAbi, functionName, [maker, ...args]);
     const sold = old && await client.simulateContract({ account: maker, address: book, abi: bookAbi, functionName: "begin", args: [token] }).then(() => true, () => false);
@@ -110,7 +110,8 @@ function second(coin) {
     next(); save(`encore-${token.slice(2, 8)}.json`, recordToFile(record));
     next(); await send(book, bookAbi, "enter", [token, "0x" + bytesToHex(record.key)]);
     next(); await look();
-    progress.append(el("p", "Keep the file to yourself. Whoever has it can use your record, and can tell which coin is yours. The same wallet can make it again by signing the same message."));
+    progress.append(el("p", "Keep the file to yourself. Whoever has it can use your record, and can tell which coin is yours. The same wallet can make it again by signing the same message."),
+      el("p.small", "No file? The browser inside a wallet's app may not save any. ", button("Copy the record", async () => { await copy(recordToFile(record)); toast("Copied. Paste it where the page asks for your record."); }, "button.link"), " instead."));
   });
   coin.addEventListener("input", () => look().catch((error) => show(status, error.shortMessage ?? error.message)));
   look();
@@ -119,14 +120,15 @@ function second(coin) {
 
 // 3. The encore
 function third() {
-  const file = el("input", { type: "file", accept: ".json,application/json" }), progress = el("div");
+  const file = el("input", { type: "file", accept: ".json,application/json" }), pasted = el("input", { placeholder: "or paste it", autocomplete: "off", spellcheck: false, "aria-label": "Your record, pasted" }), progress = el("div");
   const [name, nameLabel] = field("Name", { value: "Second Night", maxLength: 40 }), [symbol, symbolLabel] = field("Symbol", { value: "SECOND", maxLength: 10 });
   const DAY = 86_400, mask = el("select", { name: "mask" }, [[30 * DAY, "falls in 30 days"], [7 * DAY, "falls in 7 days"], [365 * DAY, "falls in a year"], [600, "falls in ten minutes, to see it happen"], [0, "stays on"]].map(([value, text]) => el("option", { value }, text)));
   const [existing, existingLabel] = field(["Its address ", el("small", "from Four.meme's own answer, or of a coin that exists")], { placeholder: "0x…" });
 
   async function recordGiven() {
-    if (!file.files[0]) throw new Error("Choose your record file first.");
-    const record = recordFromFile(await file.files[0].text());
+    const text = pasted.value.trim() || await file.files[0]?.text();
+    if (!text) throw new Error("Choose your record file first, or paste the record.");
+    const record = recordFromFile(text);
     if (record.chainId !== chainId || record.book !== book.toLowerCase()) throw new Error("This record is for another book.");
     return record;
   }
@@ -197,8 +199,8 @@ function third() {
   return el("section.paper", el("h2", "III. Encore"),
     el("p", "This has to come from a new wallet, one that never got money from the old one. The page asks for it. On a real network, use another browser and another connection, too."),
     el("p.small", "To try it out here, you can send the new wallet a little test BNB from the old one."),
-    el(".two", el("label", "Your record", file), el("label", "Your mask", mask)),
-    el("p.small", "A mask with a date falls by itself. From that day on everybody can see which coin was yours, and you cannot put it off. Buyers have a reason to like that."),
+    el(".two", el("div", { style: { display: "grid", gap: "8px" } }, el("label", "Your record", file), pasted), el("label", { style: { "align-content": "start" } }, "Your mask", mask)),
+    el("p.small", { style: { "margin-top": "10px" } }, "A mask with a date falls by itself. From that day on everybody can see which coin was yours, and you cannot put it off. Buyers have a reason to like that."),
     el(".two", { style: { "margin-top": "22px" } }, el("div", el("h3", "Make a new coin"), el("form", { onsubmit: (event) => event.preventDefault() }, nameLabel, symbolLabel, el("p", make))),
       el("div", el("h3", "Or stand behind a coin made elsewhere"), el("form", { onsubmit: (event) => event.preventDefault() }, existingLabel, el("p", vouch)))),
     progress);

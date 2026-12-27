@@ -1,6 +1,7 @@
-@font-face { font-family: Limelight; src: url(fonts/limelight.woff2) format("woff2"); font-display: swap; }
-@font-face { font-family: Jost; src: url(fonts/jost.woff2) format("woff2"); font-weight: 300 800; font-display: swap; }
-@font-face { font-family: Jost; src: url(fonts/jost-italic.woff2) format("woff2"); font-weight: 300 800; font-style: italic; font-display: swap; }
+/* Names come in any language. These fonts would drop accents that they do not have, so they only get what they know. */
+@font-face { font-family: Limelight; src: url(fonts/limelight.woff2) format("woff2"); font-display: swap; unicode-range: U+0-24F, U+2000-2BFF; }
+@font-face { font-family: Jost; src: url(fonts/jost.woff2) format("woff2"); font-weight: 300 800; font-display: swap; unicode-range: U+0-24F, U+2000-2BFF; }
+@font-face { font-family: Jost; src: url(fonts/jost-italic.woff2) format("woff2"); font-weight: 300 800; font-style: italic; font-display: swap; unicode-range: U+0-24F, U+2000-2BFF; }
 
 :root {
   color-scheme: dark;
@@ -154,3 +155,8 @@ tbody tr { border-top: 1px solid var(--line); }
   td:last-child::before { content: "Cannot tell: "; color: var(--soft); } td:nth-child(2)::before { content: "Sees: "; color: var(--soft); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } html { scroll-behavior: auto; } }
+
+/* which of several wallets */
+.wallets { border: 0; border-radius: 4px; background: var(--paper); color: var(--ink); box-shadow: 0 18px 50px -10px #000c; padding: 24px; width: min(340px, 88vw); }
+.wallets[open] { display: grid; gap: 14px; } .wallets::backdrop { background: #190f10bb; }
+.wallets h2 { margin: 0 0 .2em; } .wallets button { display: flex; align-items: center; gap: 12px; text-align: left; } .wallets img { width: 28px; height: 28px; border-radius: 6px; }
