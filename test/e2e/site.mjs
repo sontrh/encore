@@ -11,13 +11,19 @@ import { giveWallet } from "./wallet.mjs";
 
 const stage = await setStage({ size: 16 }), { client, person, log, network: { book } } = stage;
 execFileSync(process.execPath, [new URL("../../web/build.mjs", import.meta.url).pathname], { env: { ...process.env, NETWORKS: stage.networkFile }, stdio: "inherit" });
-const { page, errors, url, close } = await openSite(8572);
+const { page, errors, url, close } = await openSite(8577);
 const shot = async (name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
 const press = (name) => page.getByRole("button", { name, exact: true }).click();
 
 const known = await person("0.05", "known"), fresh = await person("0.05", "fresh"), wallet = await giveWallet(page, [known, fresh], { chainId: 97, client });
 
-await page.goto(`${url}#/makers`);
+// The site is updated while somebody has it open, and the part that they go to next has another name by then.
+await page.goto(url);
+await page.route("**/code/**", (route) => route.abort(), { times: 1 });
+await page.getByRole("navigation").getByRole("link", { name: "For makers" }).click();
+await page.getByRole("heading", { name: "I. A coin that lives" }).waitFor();
+errors.length = 0;
+
 const [first, second, third] = [0, 1, 2].map((i) => page.locator("#makers .paper").nth(i));
 await first.getByLabel("Name").fill("Seen in a browser");
 await first.getByLabel("Symbol").fill("SEEN");

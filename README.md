@@ -167,7 +167,7 @@ To run it all on your own machine:
 
 ```sh
 git clone --recursive https://github.com/sontrh/encore && cd encore
-npm ci && forge build && npm run build   # the site is in dist/
+npm ci && forge build && npm run build   # the site is in dist/. The contracts take a few minutes
 npm run e2e                              # needs a browser: npx playwright-core install chromium
 ```
 
