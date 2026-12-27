@@ -76,7 +76,14 @@ function second(coin) {
     const [{ maker, seen, line, vouch }, trial, { timestamp }] = await Promise.all([readCoin(client, book, getAddress(token)), read(book, bookAbi, "trial"), client.getBlock()]);
     const left = seen + Number(trial) - Number(timestamp); // by the chain's clock, because the contract goes by that
     if (!maker) return show(status, "This coin was not made here.");
-    if (line) return show(status, `It is in the book, on line ${line}.${vouch ? " It is an encore itself." : ""}`);
+    if (line) {
+      const { lines, day } = await readBook(client, book), { alive } = lines[line - 1], wait = seen + day - Number(timestamp);
+      show(status, `It is in the book, on line ${line}. `, vouch ? "It is an encore itself. " : "",
+        alive ? "It was alive at the last roll call. Its record can stand behind one new coin."
+          : wait > 0 ? `The next roll call it can answer is in ${clock(wait)}. If it is alive then, it can stand behind a new coin.` : "It is waiting for the next roll call.");
+      if (!alive) timer = setTimeout(look, 1000 * Math.max(1, Math.min(5, wait)));
+      return;
+    }
     go.hidden = false;
     go.textContent = seen ? "Enter it" : "Begin its trial";
     go.disabled = seen > 0 && left > 0;
