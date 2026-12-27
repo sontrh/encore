@@ -115,13 +115,13 @@ What buyers fear about a new wallet is that there will be nobody to blame. So a 
 - **It is not a promise.** The number behind the record goes along with the proof, under a seal that only a certain number of [drand](https://drand.love) opens: a public clock run together by independent organisations, which gives out one number every three seconds. The number of that day does not exist yet.
 - **You can check today that it will open**, and that the right secret is inside. The page of a coin does this in your browser, in about three seconds. The secret is torn in two a hundred times, each time in a new way. One half of every pair is on show, picked by a hash that nobody can steer. A seal that will not open gets through once in 2<sup>100</sup> tries.
 - **Nobody can move the date, or swap the seal.** The proof is made for this date and this seal, and the contract refuses any other.
-- **On the day** any browser opens it. Whoever likes writes the answer into the book, for 80,000 gas, and the contract checks the secret against the proof and the key on the line.
+- **On the day** any browser opens it. Whoever likes writes the answer into the book, for 113,000 gas, and the contract checks the secret against the proof and the key on the line.
 
 A maker may also take the mask off early. Nobody can put it back on.
 
 Why would a maker choose this? Because the wallet is only in danger while the coin is young: bots, copycats and people who read trades. A month later a good coin is something to be known for. And a buyer who sees "this mask stays on" can ask why.
 
-The seal is 22,432 bytes and brings `vouch` to 5.6 million gas, about 0.0003 BNB at mainnet's 0.05 gwei. A mask that stays on costs nothing extra.
+The seal is 22,432 bytes and brings `vouch` to 6 million gas, about 0.0003 BNB at mainnet's 0.05 gwei. A mask that stays on costs nothing extra.
 
 ## The proof
 
@@ -183,7 +183,7 @@ forge test --match-path "test/fork/*"      # against the real Four.meme, on copi
 - **The JavaScript**, 14 tests: records, proofs, and the seal of a mask, with one that will not open and one with the wrong secret inside.
 - **On copies of BNB Testnet and BNB Chain**, 6 tests: the whole story on Four.meme's real OpenFour with PancakeSwap's real pools, the cost of a fake record, and real coins of both launchers, living and dead.
 - **End to end**, with a real browser: `npm run e2e` plays the rehearsal, and then the whole site on a copy of BNB Testnet, with the same scripts that deploy the real thing. In both it waits until a mask falls.
-- **Do the tests notice?** The contracts were broken on purpose in 56 ways, one at a time: a missing equation in the proof, a record used twice, an average taken the wrong way round. The tests caught every one.
+- **Do the tests notice?** The contracts were broken on purpose in 75 ways, one at a time: a missing equation in the proof, a record used twice, an average taken the wrong way round. The tests caught every one.
 
 ## Limits, and how it could be misused
 
@@ -220,7 +220,22 @@ In Encore a coin's own pool decides, and goes on deciding every day. The record 
 
 | | BNB Testnet |
 |---|---|
-| Book, module, preset | not deployed yet |
+| The book | [`0xede6…ae23`](https://testnet.bscscan.com/address/0xede6aa860e620b38ac9d812a9c522f486dcaae23) |
+| The module | [`0x3d4f…d6e9`](https://testnet.bscscan.com/address/0x3d4f175304afca1176ee73ebb06c854c3cf5d6e9) |
+| Our copy of OpenFour, its core | [`0xe607…56Dc`](https://testnet.bscscan.com/address/0xe60716aC2538ACFbF7108F118aADC7E32AE056Dc) |
+| and its registry, with Encore as preset `1778027695722` | [`0x9009…0c85`](https://testnet.bscscan.com/address/0x90091F69f1A5830E408521A5A5A4F434bBe50c85) |
+| Play money | [`0xa2d2…b3cb`](https://testnet.bscscan.com/address/0xa2d2a7cdaa33c5fbc108072db323d6062d7fb3cb) |
+
+On this book a month and a day last ten minutes each. The first twenty lines are ours: CAST01 to CAST20 were made, sold out, tried and entered by [`bot/cast.mjs`](bot/cast.mjs) on 27 December 2026, so that the first visitor has a crowd to stand in. All of them are ours, so nobody is hidden by them.
+
+The first encore there, made on the same day through the site, in a real browser:
+
+| | |
+|---|---|
+| The old coin, SEEN, lived and went into the book on line 21 | [`0x2ee3…f9bf`](https://testnet.bscscan.com/tx/0x2ee3c82af7c7a656268cfe631eb91d49f7faa1cd1aa0624fd7e1c3d670c1f9bf) |
+| A new wallet sent the book a proof, as one of 21 living coins, and the seal of a mask | [`0x2d25…6f57`](https://testnet.bscscan.com/tx/0x2d252ff11797c1fef0e22074c7f3dca188ea0ca1812190c445d855308efa6f57), 5,995,335 gas |
+| and made the new coin, [WHO](https://testnet.bscscan.com/address/0xFcc274Ea1E2c1bFa3003c19402b5CBFC1fF93626) | [`0x0774…e203`](https://testnet.bscscan.com/tx/0x07740dfcc86494cae512e32d8fefb2bceecee8b622864318db8a74f9f36ae203) |
+| Four minutes later the mask fell by itself, and somebody wrote down whose coin it was | [`0x14e1…f1a4`](https://testnet.bscscan.com/tx/0x14e1261c8eaa1a17cb3a365fdcaa4e2c1ce81400013a8a2dfecce9e90d1df1a4), 113,053 gas |
 
 ## Layout
 

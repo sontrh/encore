@@ -20,19 +20,29 @@ export async function connectWallet() {
   if (!provider) throw new Error("No wallet found in this browser. The rehearsal needs none.");
   if (!account) provider.on?.("accountsChanged", changed);
   changed(await provider.request({ method: "eth_requestAccounts" }));
-  const wanted = numberToHex(chain.id);
-  if (await provider.request({ method: "eth_chainId" }) !== wanted) {
-    try {
-      await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: wanted }] });
-    } catch (error) {
-      if (error.code === 4001) throw error;
-      await provider.request({ method: "wallet_addEthereumChain", params: [{
-        chainId: wanted, chainName: network.name, nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 },
-        rpcUrls: [network.rpc[0]], blockExplorerUrls: [network.explorer],
-      }] });
-    }
-  }
+  await comeOver();
   return account;
+}
+
+/** Asks the wallet to come over to our network, if it is on another. */
+async function comeOver() {
+  const wanted = numberToHex(chain.id);
+  if (await provider.request({ method: "eth_chainId" }) === wanted) return;
+  try {
+    await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: wanted }] });
+  } catch (error) {
+    if (error.code === 4001) throw error;
+    await provider.request({ method: "wallet_addEthereumChain", params: [{
+      chainId: wanted, chainName: network.name, nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 },
+      rpcUrls: [network.rpc[0]], blockExplorerUrls: [network.explorer],
+    }] });
+  }
+}
+
+/** Without this, a wallet that is out of gas says so in words that nobody understands. */
+async function canPay(gas = 0n) {
+  const [has, price] = await Promise.all([client.getBalance({ address: account }), client.getGasPrice()]);
+  if (has <= gas * price) throw new Error("This wallet has too little test BNB for that. Get some at www.bnbchain.org/en/testnet-faucet");
 }
 
 const wallet = () => createWalletClient({ account, chain, transport: custom(provider) });
@@ -41,8 +51,12 @@ export const signMessage = (message) => wallet().signMessage({ message });
 /** Send a call if a dry run says it works, and wait until it is in a block. The chain moves on in between, so it takes
  *  some more gas along: a coin's first trial costs more a second after its pool has opened than in that second. */
 export async function send(address, abi, functionName, args) {
-  const what = { account, address, abi, functionName, args }, { request } = await client.simulateContract(what);
-  const hash = await wallet().writeContract({ ...request, gas: (await client.estimateContractGas(what) * 13n) / 10n });
+  const what = { account, address, abi, functionName, args };
+  await comeOver();
+  await canPay();
+  const { request } = await client.simulateContract(what), gas = (await client.estimateContractGas(what) * 13n) / 10n;
+  await canPay(gas);
+  const hash = await wallet().writeContract({ ...request, gas });
   const receipt = await client.waitForTransactionReceipt({ hash, timeout: 120_000 });
   if (receipt.status !== "success") throw new Error("The transaction failed.");
   return receipt;

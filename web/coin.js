@@ -63,6 +63,8 @@ async function check(root, text, encores) {
     if (left > 0) {
       show(mask, el("p", el("b", `The mask falls on ${date(day)}, in ${clock(left)}. `), busy("Checking that it will…")));
       const good = await worker.ask("willFall", papers, place, token);
+      // Whoever has the page open at that moment sees it fall.
+      if (good && left < 86_400) setTimeout(() => mask.isConnected && drawMask(), (left + 4) * 1000);
       return show(mask, el("p", el("b", `The mask falls on ${date(day)}, in ${clock(left)}. `), good
         ? "Then this page shows whose coin it was. The maker cannot stop that: their secret is under a seal that opens by itself, and your browser has just checked that it is the right one."
         : el("strong", "But the seal does not hold their secret. This mask will not fall, whatever its maker says. Take that as a bad sign.")));
