@@ -9,7 +9,7 @@ fs.writeFileSync(here("contracts.json"), JSON.stringify({ book: code("EncoreBook
 
 fs.rmSync(here("../dist"), { recursive: true, force: true });
 await build({
-  entryPoints: [here("main.js"), here("rehearsal-worker.js")], outdir: here("../dist"), bundle: true, splitting: true, format: "esm",
+  entryPoints: ["main.js", "rehearsal-worker.js", "proof-worker.js"].map(here), outdir: here("../dist"), bundle: true, splitting: true, format: "esm",
   minify: true, target: "es2022", chunkNames: "code/[name]-[hash]", define: { global: "globalThis" }, logLevel: "warning",
   plugins: [{
     // A test can point the site at a local chain: NETWORKS=file.json

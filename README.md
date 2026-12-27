@@ -12,9 +12,11 @@
 
 Encore is for people who make coins on [Four.meme](https://four.meme). If a coin of yours lived, you enter it in a public book, with a key. Later you make a new coin from a new wallet, and a zero-knowledge proof says "one of these living coins is mine, and I never used it before". It does not say which one.
 
+You can also set a date for your mask to fall. On that day everybody learns which coin was yours. Nobody has to be asked, and nobody can stop it, not even you.
+
 Encore is a contract that works for every Four.meme coin there is, and a small [OpenFour](https://github.com/four-meme-community/openfour-docs) module for coins that cannot be made without such a proof.
 
-**[See a rehearsal](https://sontrh.github.io/encore/#/rehearsal)**: the real contracts run in your browser, no wallet needed. It takes two minutes, and at the end you may try to cheat.
+**[See a rehearsal](https://sontrh.github.io/encore/#/rehearsal)**: the real contracts run in your browser, no wallet needed. You guess who made a new coin, you may try to cheat, and after a minute and a half the masks fall.
 
 An entry for the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon), Four.meme track.
 
@@ -24,6 +26,7 @@ An entry for the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB
 - [How it works](#how-it-works)
 - [What counts as living](#what-counts-as-living)
 - [Who can see what](#who-can-see-what)
+- [The mask, and the day it falls](#the-mask-and-the-day-it-falls)
 - [The proof](#the-proof)
 - [Adding it to OpenFour](#adding-it-to-openfour)
 - [Try it](#try-it)
@@ -63,12 +66,14 @@ maker's wallet   --enter(coin, public key)-------->  book      a line in the boo
 anyone           --rollCall(page)----------------->  book      who on this page is alive today
 a new wallet     --createToken(…, proof)---------->  OpenFour  "one of the living coins on this page is mine"
                                                        └─ Encore's module asks the book, and no proof means no coin
+anyone           --unmask(secret, line)---------->  book      whose coin it was, once the date has come
 ```
 
 1. **Your coin lives.** It graduates, and for 30 days there is real money in its pool and most of the coins stay in people's hands.
 2. **You enter the book.** The wallet that made the coin puts in a public key. That wallet has nothing more to do, ever.
 3. **The roll is called.** Once a day anybody can have the contract check who in the book is still alive. The living coins on a page of the book are the crowd you hide in: at least 16, at most 256.
 4. **Encore.** A new wallet makes a new coin, and brings the proof. One living coin is good for one encore. If the new coin lives too, it becomes a record of its own.
+5. **The mask falls**, if its maker chose a date. With the proof goes a seal that opens by itself, and from that day on the chain says whose coin it was.
 
 **It works for every coin of Four.meme.** Coins of today's launcher can be entered and vouched for: `vouch` takes any address, before or after the coin is made. The module is for new kinds of coins that should not exist without a record.
 
@@ -91,22 +96,38 @@ Both are averages over every second since the last look, worked out from the run
 |---|---|---|
 | Buyers, bots, anyone who reads the chain | who is in the book; that one of its living coins stands behind the new one | which one |
 | The other makers in the book | the same | which one, except that it is not theirs |
+| Everybody, after the date of a mask | which coin it was | |
 | Four.meme | the same, and the internet address that asked for the new coin | which old coin it belongs to, unless you use the same connection for both |
 | Whoever gets your record file | which coin is yours, and can use the record in your place | |
 
-**How others check the rules.** Everything the contract goes by is on chain: the pool's averages, the key on each line, the roll call, and the proof, which stays in the module of the new coin. Anybody can run the check again, and the page of each coin has a button for it. No server takes part.
+**How others check the rules.** Everything the contract goes by is on chain: the pool's averages, the key on each line, the roll call, and the proof with its seal, which the book keeps. Anybody can run the check again, and the page of each coin does it by itself. No server takes part.
+
+## The mask, and the day it falls
+
+What buyers fear about a new wallet is that there will be nobody to blame. So a maker can say when their mask falls: in 7 days, in 30, in a year, or never. Buyers see the choice, and what it is worth.
+
+- **It is not a promise.** The number behind the record goes along with the proof, under a seal that only a certain number of [drand](https://drand.love) opens: a public clock run together by independent organisations, which gives out one number every three seconds. The number of that day does not exist yet.
+- **You can check today that it will open**, and that the right secret is inside. The page of a coin does this in your browser, in about three seconds. The secret is torn in two a hundred times, each time in a new way. One half of every pair is on show, picked by a hash that nobody can steer. A seal that will not open gets through once in 2<sup>100</sup> tries.
+- **Nobody can move the date, or swap the seal.** The proof is made for this date and this seal, and the contract refuses any other.
+- **On the day** any browser opens it. Whoever likes writes the answer into the book, for 80,000 gas, and the contract checks the secret against the proof and the key on the line.
+
+A maker may also take the mask off early. Nobody can put it back on.
+
+Why would a maker choose this? Because the wallet is only in danger while the coin is young: bots, copycats and people who read trades. A month later a good coin is something to be known for. And a buyer who sees "this mask stays on" can ask why.
+
+The seal is 22,432 bytes and brings `vouch` to 5.6 million gas, about 0.0003 BNB at mainnet's 0.05 gwei. A mask that stays on costs nothing extra.
 
 ## The proof
 
-A one-out-of-many proof ([Groth and Kohlweiss 2015](https://eprint.iacr.org/2014/764)) with base-4 digits ([Bootle et al. 2015](https://eprint.iacr.org/2015/643)) and a linking tag in the way of [Triptych](https://eprint.iacr.org/2020/018). For the living keys `M_0 … M_n` it shows knowledge of `l` and `x` with `M_l = x·G` and `tag = x·H`, and says nothing about `l`. `H` belongs to this one book, so a key has one tag there, and a second use shows. The proof is bound to the address of the new coin: copying it is no use.
+A one-out-of-many proof ([Groth and Kohlweiss 2015](https://eprint.iacr.org/2014/764)) with base-4 digits ([Bootle et al. 2015](https://eprint.iacr.org/2015/643)) and a linking tag in the way of [Triptych](https://eprint.iacr.org/2020/018). For the living keys `M_0 … M_n` it shows knowledge of `l` and `x` with `M_l = x·G` and `tag = x·H`, and says nothing about `l`. `H` belongs to this one book, so a key has one tag there, and a second use shows. The proof is bound to the address of the new coin and to its mask: copying it is no use.
 
 There is no circuit and no trusted setup. The verifier is [one Solidity file](src/lib/OneOfMany.sol), whose equations are folded into a single multi-scalar multiplication:
 
 | Hiding among | Proof | Gas for `vouch`, all in all |
 |---|---|---|
-| 16 coins | 1,152 bytes | 418,000 |
-| 64 coins | 1,440 bytes | 832,000 |
-| 256 coins | 1,728 bytes | 2,393,000, about 0.0001 BNB at mainnet's 0.05 gwei |
+| 16 coins | 1,152 bytes | 711,000 |
+| 64 coins | 1,440 bytes | 1,184,000 |
+| 256 coins | 1,728 bytes | 2,804,000, about 0.00014 BNB at mainnet's 0.05 gwei |
 
 It is made in the browser, in about a second. A roll call costs 195,000 gas for 18 coins, and 2,166,000 for a full page.
 
@@ -126,13 +147,13 @@ Encore is a custom-data module. It leaves token, curve, trade and migration to t
 | `onMigrate` | starts the new coin's own trial, in a `try`: whatever the book says, it cannot keep a coin from graduating |
 | Roles, fees, funds | none |
 
-A coin's address follows from its creation arguments, so the maker knows it before they send, and the proof can be made for it. If the address is only known late, as with Four.meme's vanity endings, the proof goes ahead through `vouch`.
+A coin's address follows from its creation arguments, so the maker knows it before they send, and the proof can be made for it. A mask with a date does not fit in OpenFour's form, so then the proof and the seal go ahead through `vouch`, and the form stays empty. The same goes for coins whose address is only known late, as with Four.meme's vanity endings.
 
-**Risks for a reviewer.** `init` costs up to 2.4 million gas for a full page. The module calls one outside contract, the book, which is fixed at deployment. The book reads `tokens` of the Core, PancakeSwap's factory and pairs, and `totalSupply` of the coin; it writes only its own storage. A coin with an odd supply above 2^128 is refused. `EncoreBook` believes Four.meme's contracts about who made a coin: whoever can change those can make up a maker.
+**Risks for a reviewer.** `init` costs up to 2.8 million gas for a full page. The module calls one outside contract, the book, which is fixed at deployment. The book reads `tokens` of the Core, PancakeSwap's factory and pairs, and `totalSupply` of the coin; it writes only its own storage. A coin with an odd supply above 2^128 is refused. `EncoreBook` believes Four.meme's contracts about who made a coin: whoever can change those can make up a maker.
 
 ## Try it
 
-- **[The rehearsal](https://sontrh.github.io/encore/#/rehearsal)**: you and twenty made-up makers. The page runs the contracts of `src/` in an EVM of its own. Four.meme and PancakeSwap are stand-ins there ([`StandIn.sol`](test/support/StandIn.sol)). At the end you can try to cheat, and guess who made a coin.
+- **[The rehearsal](https://sontrh.github.io/encore/#/rehearsal)**: you and twenty made-up makers. The page runs the contracts of `src/` in an EVM of its own. Four.meme and PancakeSwap are stand-ins there ([`StandIn.sol`](test/support/StandIn.sol)). You can try to cheat, and guess who made a coin. Then the masks fall, by a real number of drand's: that is the one thing the page gets from outside.
 - **[For makers](https://sontrh.github.io/encore/#/makers)** on BNB Testnet: make a coin that lives, enter it, and come back from another wallet. This runs on a copy of OpenFour that Four.meme's own [developer kit](https://github.com/four-meme-community/openfour-docs) makes, because only they can add a module to theirs. The money is play money, the page mints it, and a month lasts ten minutes. You only need a little [test BNB](https://www.bnbchain.org/en/testnet-faucet) for gas. Twenty stand-in makers are in the book there. All of them are ours: they show how it works, and are no crowd to hide in.
 - **[Check a coin](https://sontrh.github.io/encore/#/coin)**: who stands behind it, out of how many, and the proof once more.
 
@@ -152,9 +173,10 @@ npm test                                   # the JavaScript
 forge test --match-path "test/fork/*"      # against the real Four.meme, on copies of both networks
 ```
 
-- **The contracts**, 56 tests: the trial, the roll, the proof and the module. Proofs come from the page's code and from a second prover written in Solidity. Three of them draw random numbers: honest proofs, proofs with one byte changed, and pools traded at random, whose averages are worked out a second way.
+- **The contracts**, 73 tests: the trial, the roll, the proof, the mask and the module. Proofs come from the page's code and from a second prover written in Solidity. Some of the tests draw random numbers: honest proofs, proofs with one byte changed, and pools traded at random, whose averages are worked out a second way.
+- **The JavaScript**, 14 tests: records, proofs, and the seal of a mask, with one that will not open and one with the wrong secret inside.
 - **On copies of BNB Testnet and BNB Chain**, 6 tests: the whole story on Four.meme's real OpenFour with PancakeSwap's real pools, the cost of a fake record, and real coins of both launchers, living and dead.
-- **End to end**, with a real browser: `npm run e2e` plays the rehearsal, and then the whole site on a copy of BNB Testnet, with the same scripts that deploy the real thing.
+- **End to end**, with a real browser: `npm run e2e` plays the rehearsal, and then the whole site on a copy of BNB Testnet, with the same scripts that deploy the real thing. In both it waits until a mask falls.
 - **Do the tests notice?** The contracts were broken on purpose in 56 ways, one at a time: a missing equation in the proof, a record used twice, an average taken the wrong way round. The tests caught every one.
 
 ## Limits, and how it could be misused
@@ -164,17 +186,23 @@ forge test --match-path "test/fork/*"      # against the real Four.meme, on copi
 - **It never hides a bad record, but it cannot show one either.** Whoever has only dead coins cannot vouch. Whoever has a living one and ten dead ones can, and the dead ones do not show. A coin without an encore means nothing: everybody starts with none.
 - **A record can be sold.** It is a secret number. A buyer gets one encore out of it, and has to trust the seller not to use it first.
 - **A crowd is only as good as its members.** Somebody with five living coins is five lines of the page. The page of a coin tells how many wallets its crowd is made of.
+- **Every mask that falls makes the crowd smaller** for those who keep theirs on: a coin that turned out to be behind one encore is not behind another. The page of a coin counts them.
+- **The dates lean on drand.** If its organisations stopped for good, masks would stay on. If most of them conspired, they could take them off early.
 - **The rest is up to you.** Paying for the new wallet from the old one, posting with the same account, or making the new coin a minute after you enter the book tells the whole story. The site says so where it matters.
 - **Alive as of the roll call**, which may be two days old when the proof is made. After a long silence, one call judges all of that time at once.
 - **Only the pools that Four.meme opens on PancakeSwap V2** count, in currencies that have a floor. Floors are set once: if BNB goes to ten times its price, a new book is due.
 
 ## What is new
 
-Proofs about a group are old, and so is the wish to take a reputation along. [Semaphore](https://semaphore.pse.dev) proves membership, [Interep](https://github.com/interep-project/reputation-service) and [Sismo](https://github.com/sismo-core) turned accounts on other sites into such groups, and [UniRep](https://github.com/Unirep/Unirep) keeps points that a site gives you. In all of them somebody decides who is in: a server, a curator, or the site.
+**A mask with a date.** Zero-knowledge apps make people either known or unknown, for ever. Here somebody is unknown until a day that everybody can count on. We found no launchpad, and no reputation system, that does this.
 
-In Encore a coin's own pool decides, and goes on deciding every day. The record is one that took a month and real money to earn, it is used up by using it, and the next one has to be earned again. We found no launchpad where a maker can show a past without showing a wallet.
+**A record that nobody hands out.** Proofs about a group are old, and so is the wish to take a reputation along. [Semaphore](https://semaphore.pse.dev) proves membership, [Interep](https://github.com/interep-project/reputation-service) and [Sismo](https://github.com/sismo-core) turned accounts on other sites into such groups, and [UniRep](https://github.com/Unirep/Unirep) keeps points that a site gives you. In all of them somebody decides who is in: a server, a curator, or the site.
 
-**Prior work.** All of this was made for the hackathon, in December 2026. [`src/lib/`](src/lib) with the proof is shared with [Long Straw](https://github.com/sontrh/long-straw), our entry in the Flap track, a raffle whose winners stay secret. Everything that is not ours is listed under [License](#license).
+In Encore a coin's own pool decides, and goes on deciding every day. The record is one that took a month and real money to earn, it is used up by using it, and the next one has to be earned again.
+
+[Topeng](https://github.com/irham3/topeng), another entry in this track, had the same wish at the same time: a maker shows from a new wallet that earlier launches of theirs sold out. It counts launches that were made with its own preset, in tiers, and a tier is lost if the next launch does not sell out. Encore works for the coins that exist already, asks whether they are still alive a month later, needs no circuit and no BN254, and lets the mask fall.
+
+**Prior work.** All of this was made for the hackathon, in December 2026. The proof in [`src/lib/`](src/lib) is shared with [Long Straw](https://github.com/sontrh/long-straw), our entry in the Flap track, a raffle whose winners stay secret, and the seal in [`js/seal.js`](js/seal.js) with [Embargo](https://github.com/sontrh/embargo), our entry in the NEAR track, trading records that open by themselves. The seal is verifiable encryption by cut and choose ([Camenisch and Damgård 1999](https://eprint.iacr.org/1999/008)) into [drand's time lock](https://eprint.iacr.org/2023/189), an idea that [Verifiable Timed Signatures](https://eprint.iacr.org/2020/1563) had for signatures. Everything that is not ours is listed under [License](#license).
 
 ## What comes next
 
@@ -194,9 +222,9 @@ In Encore a coin's own pool decides, and goes on deciding every day. The record 
 |---|---|
 | `src/EncoreBook.sol` | the book: trials, lines, roll calls, and who has an encore |
 | `src/EncoreModule.sol` | the OpenFour module |
-| `src/lib/` | the proof, and the curve's precompiles |
+| `src/lib/` | the proof, the curve's precompiles, and storage for long papers |
 | `src/openfour/` | OpenFour's interfaces, unchanged |
-| `js/` | the prover, records, and chain access, used by the site, the bots and the tests |
+| `js/` | the prover, records, masks (`mask.js`, `seal.js`, `drand.js`) and chain access, used by the site, the bots and the tests |
 | `bot/` | `deploy.mjs` deploys, `roll.mjs` calls the roll, `cast.mjs` fills the test network's book |
 | `web/` | the site: no framework, no server, no tracking |
 

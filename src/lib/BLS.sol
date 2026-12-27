@@ -60,6 +60,15 @@ library BLS {
         }
     }
 
+    /// @notice And back: x and y of a padded point, 96 bytes.
+    function unpad(bytes memory padded) internal pure returns (bytes memory point) {
+        point = new bytes(96);
+        assembly ("memory-safe") {
+            mcopy(add(point, 32), add(padded, 48), 48)
+            mcopy(add(point, 80), add(padded, 112), 48)
+        }
+    }
+
     function _map(bytes32 a, bytes32 b) private view returns (bytes memory) {
         // 64 uniform bytes reduced modulo the field prime, as the RFC asks.
         bytes memory element =

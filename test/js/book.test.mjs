@@ -14,12 +14,13 @@ const call = { chainId: 31337, book: saved.book, keys, living }, [vouch, other] 
 const A = "0x" + "aa".repeat(20), B = "0x" + "bb".repeat(20);
 
 test("the proofs that the contract accepts are accepted here, for their coin only", () => {
+  const mask = { round: vouch.round, seal: hexToBytes(vouch.seal.slice(2)) }, proof = hexToBytes(vouch.proof.slice(2));
   assert.equal("0x" + bytesToHex(scopeOf(call)), saved.scope);
-  assert.ok(checkVouch(call, vouch.token, hexToBytes(vouch.proof.slice(2))));
+  assert.ok(checkVouch(call, vouch.token, proof, mask));
   assert.ok(checkVouch(call, other.token, hexToBytes(other.proof.slice(2))));
-  assert.ok(!checkVouch(call, other.token, hexToBytes(vouch.proof.slice(2))));
-  assert.ok(!checkVouch({ ...call, living: living | 4n }, vouch.token, hexToBytes(vouch.proof.slice(2))), "another crowd");
-  assert.ok(!checkVouch({ ...call, chainId: 97 }, vouch.token, hexToBytes(vouch.proof.slice(2))), "another chain");
+  assert.ok(!checkVouch(call, other.token, proof, mask));
+  assert.ok(!checkVouch({ ...call, living: living | 4n }, vouch.token, proof, mask), "another crowd");
+  assert.ok(!checkVouch({ ...call, chainId: 97 }, vouch.token, proof, mask), "another chain");
 });
 
 test("the crowd is the living, in the order of the book", () => {

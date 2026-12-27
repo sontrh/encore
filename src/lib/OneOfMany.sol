@@ -105,6 +105,16 @@ library OneOfMany {
         return keccak256(BLS.msm(pairs)) == keccak256(new bytes(128));
     }
 
+    /// @notice The key and the tag that a secret makes, 96 bytes each. Only for a secret that is none any more.
+    function keyAndTag(uint256 secret, bytes32 scope) internal view returns (bytes memory key, bytes memory tag) {
+        bytes memory g = BASES;
+        assembly ("memory-safe") {
+            mstore(g, 96) // the first of them
+        }
+        key = BLS.unpad(BLS.msm(abi.encodePacked(BLS.pad(g), secret)));
+        tag = BLS.unpad(BLS.msm(abi.encodePacked(BLS.hashToG1(scope, SCOPE_TAG), secret)));
+    }
+
     /// @dev The terms of (1), (2) and (3) that are not points of the proof: digit points, keys and G.
     function _keysAndDigits(Check memory c, bytes memory ring, bytes calldata answers) private pure {
         uint256[] memory weights = new uint256[](1 << (2 * c.m));

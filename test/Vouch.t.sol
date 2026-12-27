@@ -30,14 +30,14 @@ contract VouchTest is Stage {
         bytes memory proof = _proof(4, 4, OTHER);
         uint256 time = _now();
         vm.expectRevert(EncoreBook.RecordUsed.selector);
-        book.vouch(OTHER, 0, time, proof);
+        book.vouch(OTHER, 0, time, proof, 0, "");
 
         skip(30 days);
         book.rollCall(0);
         proof = _proof(4, 4, OTHER);
         time = _now();
         vm.expectRevert(EncoreBook.RecordUsed.selector);
-        book.vouch(OTHER, 0, time, proof);
+        book.vouch(OTHER, 0, time, proof, 0, "");
         // the others still can
         _vouch(5, OTHER);
     }
@@ -47,8 +47,8 @@ contract VouchTest is Stage {
         _cast(16);
         bytes memory proof = _proof(4, 4, NEW);
         vm.prank(address(0xBAD));
-        book.vouch(NEW, 0, _now(), proof);
-        book.vouch(NEW, 0, _now(), proof);
+        book.vouch(NEW, 0, _now(), proof, 0, "");
+        book.vouch(NEW, 0, _now(), proof, 0, "");
         assertEq(_crowdOf(NEW), 16);
         (, uint256 vouched) = book.count();
         assertEq(vouched, 1);
@@ -59,7 +59,7 @@ contract VouchTest is Stage {
         bytes memory proof = _proof(4, 4, NEW);
         uint256 time = _now();
         vm.expectRevert(EncoreBook.BadProof.selector);
-        book.vouch(OTHER, 0, time, proof);
+        book.vouch(OTHER, 0, time, proof, 0, "");
     }
 
     /// Changing the tag to get round "one record, one coin" breaks the proof.
@@ -68,10 +68,10 @@ contract VouchTest is Stage {
         _vouch(4, NEW);
         bytes memory ring = book.crowd(0, _now());
         Prover.Witness memory witness = Prover.Witness(4, _secret(4), 1);
-        bytes memory proof = Prover.proveWithTag(ring, book.scope(), book.messageFor(OTHER), witness, 12345);
+        bytes memory proof = Prover.proveWithTag(ring, book.scope(), book.messageFor(OTHER, 0, ""), witness, 12345);
         uint256 time = _now();
         vm.expectRevert(EncoreBook.BadProof.selector);
-        book.vouch(OTHER, 0, time, proof);
+        book.vouch(OTHER, 0, time, proof, 0, "");
     }
 
     function test_whoeverIsNotInTheBook() public {
@@ -80,7 +80,7 @@ contract VouchTest is Stage {
         for (uint256 place; place < 16; ++place) {
             bytes memory proof = _proof(99, place, NEW);
             vm.expectRevert(EncoreBook.BadProof.selector);
-            book.vouch(NEW, 0, time, proof);
+            book.vouch(NEW, 0, time, proof, 0, "");
         }
     }
 
@@ -95,16 +95,17 @@ contract VouchTest is Stage {
         for (uint256 place; place < 17; ++place) {
             bytes memory proof = _proof(4, place, NEW);
             vm.expectRevert(EncoreBook.BadProof.selector);
-            book.vouch(NEW, 0, time, proof);
+            book.vouch(NEW, 0, time, proof, 0, "");
         }
         // the roll call before that is good for another day, and then it is not
         bytes memory ring = book.crowd(0, alive);
-        bytes memory old = Prover.prove(ring, book.scope(), book.messageFor(NEW), Prover.Witness(4, _secret(4), 1));
+        bytes memory old =
+            Prover.prove(ring, book.scope(), book.messageFor(NEW, 0, ""), Prover.Witness(4, _secret(4), 1));
         skip(DAY + 1);
         vm.expectRevert(EncoreBook.OldRollCall.selector);
-        book.vouch(NEW, 0, alive, old);
+        book.vouch(NEW, 0, alive, old, 0, "");
         rewind(1);
-        book.vouch(NEW, 0, alive, old);
+        book.vouch(NEW, 0, alive, old, 0, "");
     }
 
     function test_oneBackerPerCoin() public {
@@ -113,17 +114,17 @@ contract VouchTest is Stage {
         bytes memory proof = _proof(5, 5, NEW);
         uint256 time = _now();
         vm.expectRevert(EncoreBook.AlreadyVouched.selector);
-        book.vouch(NEW, 0, time, proof);
+        book.vouch(NEW, 0, time, proof, 0, "");
     }
 
     function test_noCrowdNoVouching() public {
         _cast(15);
         uint256 time = _now();
         vm.expectRevert(EncoreBook.CrowdTooSmall.selector);
-        book.vouch(NEW, 0, time, new bytes(1152));
+        book.vouch(NEW, 0, time, new bytes(1152), 0, "");
         // a roll call that never was
         vm.expectRevert(EncoreBook.CrowdTooSmall.selector);
-        book.vouch(NEW, 0, time - 1, new bytes(1152));
+        book.vouch(NEW, 0, time - 1, new bytes(1152), 0, "");
     }
 
     /// Two books do not share anything: a proof for one is no use in the other.
@@ -135,9 +136,9 @@ contract VouchTest is Stage {
         EncoreBook first = book;
         setUpAgain();
         assertNotEq(book.scope(), scope);
-        assertNotEq(book.messageFor(NEW), first.messageFor(NEW));
+        assertNotEq(book.messageFor(NEW, 0, ""), first.messageFor(NEW, 0, ""));
         vm.expectRevert(EncoreBook.BadProof.selector);
-        book.vouch(NEW, 0, time, proof);
+        book.vouch(NEW, 0, time, proof, 0, "");
     }
 
     /// The same cast in a second book, at the same time.
@@ -172,7 +173,7 @@ contract VouchTest is Stage {
             address token = address(uint160(0x9000 + s));
             bytes memory proof = _proof(s, s, token);
             uint256 before = gasleft();
-            book.vouch(token, 0, _now(), proof);
+            book.vouch(token, 0, _now(), proof, 0, "");
             emit log_named_uint(string.concat("gas, crowd of ", vm.toString(sizes[s])), before - gasleft());
             assertEq(_crowdOf(token), sizes[s]);
         }

@@ -151,14 +151,23 @@ abstract contract Stage is Test {
 
     /// @dev Maker `i`, whose coin is at `place` in the crowd of the last roll call, stands behind a coin.
     function _proof(uint256 i, uint256 place, address token) internal view returns (bytes memory) {
+        return _proof(i, place, token, 0, "");
+    }
+
+    /// @dev The same with a mask that has a date.
+    function _proof(uint256 i, uint256 place, address token, uint64 round, bytes memory seal)
+        internal
+        view
+        returns (bytes memory)
+    {
         bytes memory ring = book.crowd(0, book.lastCall(0));
         Prover.Witness memory witness = Prover.Witness(place, _secret(i), uint160(token));
-        return Prover.prove(ring, book.scope(), book.messageFor(token), witness);
+        return Prover.prove(ring, book.scope(), book.messageFor(token, round, seal), witness);
     }
 
     function _vouch(uint256 i, address token) internal {
         bytes memory proof = _proof(i, i, token);
-        book.vouch(token, 0, book.lastCall(0), proof);
+        book.vouch(token, 0, book.lastCall(0), proof, 0, "");
     }
 
     function _crowdOf(address token) internal view returns (uint256 crowd) {

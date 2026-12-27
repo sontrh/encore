@@ -38,10 +38,12 @@ export async function connectWallet() {
 const wallet = () => createWalletClient({ account, chain, transport: custom(provider) });
 export const signMessage = (message) => wallet().signMessage({ message });
 
-/** Send a call if a dry run says it works, and wait until it is in a block. */
+/** Send a call if a dry run says it works, and wait until it is in a block. The chain moves on in between, so it takes
+ *  some more gas along: a coin's first trial costs more a second after its pool has opened than in that second. */
 export async function send(address, abi, functionName, args) {
-  const { request } = await client.simulateContract({ account, address, abi, functionName, args });
-  const receipt = await client.waitForTransactionReceipt({ hash: await wallet().writeContract(request), timeout: 120_000 });
+  const what = { account, address, abi, functionName, args }, { request } = await client.simulateContract(what);
+  const hash = await wallet().writeContract({ ...request, gas: (await client.estimateContractGas(what) * 13n) / 10n });
+  const receipt = await client.waitForTransactionReceipt({ hash, timeout: 120_000 });
   if (receipt.status !== "success") throw new Error("The transaction failed.");
   return receipt;
 }

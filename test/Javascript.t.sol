@@ -12,6 +12,7 @@ contract JavascriptTest is Stage {
         string memory json = vm.readFile("test/fixtures/book.json");
         assertEq(address(book), json.readAddress(".book"), "stale fixture: run BOOK=<left> npm run fixtures");
         assertEq(book.scope(), json.readBytes32(".scope"));
+        vm.warp(1_700_000_000);
 
         bytes memory keys = json.readBytes(".keys");
         uint256 count = json.readUint(".count");
@@ -35,8 +36,15 @@ contract JavascriptTest is Stage {
         for (uint256 i; i < 2; ++i) {
             string memory at = string.concat(".vouches[", vm.toString(i), "]");
             address token = json.readAddress(string.concat(at, ".token"));
-            book.vouch(token, 0, _now(), json.readBytes(string.concat(at, ".proof")));
+            bytes memory proof = json.readBytes(string.concat(at, ".proof"));
+            uint64 round = uint64(json.readUint(string.concat(at, ".round")));
+            book.vouch(token, 0, _now(), proof, round, json.readBytes(string.concat(at, ".seal")));
             assertEq(_crowdOf(token), count - dead.length);
+
+            uint256 line = json.readUint(string.concat(at, ".line"));
+            book.unmask(json.readUint(string.concat(at, ".secret")), line);
+            (,, address behind) = book.masks(token);
+            assertEq(behind, tokens[line]);
         }
     }
 

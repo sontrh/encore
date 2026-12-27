@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { numberToHex } from "viem";
 import { readBook, readCoin, readEncores } from "../../js/chain.js";
+import { timeOf } from "../../js/drand.js";
 import { openSite } from "./browser.mjs";
 import { pause, setStage } from "./stage.mjs";
 
@@ -20,7 +21,7 @@ await page.exposeFunction("askWallet", async (method, params = []) => {
   if (method === "eth_requestAccounts" || method === "eth_accounts") return [current.account.address];
   if (method === "eth_chainId") return numberToHex(97);
   if (method === "personal_sign") return current.account.signMessage({ message: { raw: params[0] } });
-  if (method === "eth_sendTransaction") return current.wallet.sendTransaction({ to: params[0].to, data: params[0].data });
+  if (method === "eth_sendTransaction") return current.wallet.sendTransaction({ to: params[0].to, data: params[0].data, gas: BigInt(params[0].gas) });
   return client.request({ method, params });
 });
 await page.addInitScript(() => { window.ethereum = { request: ({ method, params }) => window.askWallet(method, params), on() {} }; });
@@ -54,17 +55,32 @@ await page.getByText("This wallet made the old coin.").waitFor();
 current = fresh;
 await third.getByLabel("Name").fill("Nobody knows");
 await third.getByLabel("Symbol").fill("WHO");
+await page.evaluate(() => { document.querySelector("select[name=mask]").options[0].value = 75; }); // seconds, instead of 30 days
 await press("Make it, with a proof");
 await page.getByText("See what a buyer sees").waitFor({ timeout: 180_000 });
 const [encore] = await readEncores(client, book, 1), coin = await readCoin(client, book, encore);
 assert.equal(coin.maker, fresh.account.address);
 assert.equal(coin.vouch.crowd, 17);
+assert.ok(coin.vouch.round > 0 && !coin.vouch.behind);
 log("a new coin, by a new wallet, with one of 17 behind it:", encore);
 await page.getByText("See what a buyer sees").click();
 await page.getByText("Yes. A maker with a record stands behind it.").waitFor();
 await page.getByText("This page has just checked the proof by itself, too. It holds.").waitFor();
 assert.equal(await page.locator("#coin-page section").first().locator(".poster").count(), 17);
+await page.getByText("your browser has just checked that it is the right one").waitFor();
+assert.equal(await page.locator("#coin-page .behind").count(), 0);
 await shot("coin");
+
+// The date comes. The page takes the mask off by itself, and writes it on the chain for the others.
+await pause(Math.max(0, timeOf(coin.vouch.round) + 3 - Date.now() / 1000));
+await page.reload();
+await page.getByText("The mask is off. It was SEEN").waitFor();
+assert.equal((await page.locator("#coin-page .behind").getAttribute("data-token")).toLowerCase(), old.toLowerCase());
+await shot("coin-off");
+await press("Write it on the chain");
+await page.getByText("Now everybody sees it at once.").waitFor();
+assert.equal((await readCoin(client, book, encore)).vouch.behind, old);
+log("the mask fell on its date");
 
 // The same record again, for a coin that exists already.
 await page.goto(`${url}#/makers`);

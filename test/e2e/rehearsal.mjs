@@ -1,4 +1,4 @@
-// The rehearsal, played in a real browser from the first coin to the last guess. Needs no network at all.
+// The rehearsal, played in a real browser from the first coin until the masks fall, by a real number of drand.
 import assert from "node:assert/strict";
 import { openSite } from "./browser.mjs";
 
@@ -24,24 +24,40 @@ await page.getByText("The book has 17 coins. The contract refused the 4 that die
 await press("Call the roll");
 await page.getByText("Roll call: 17 coins are alive today.").waitFor();
 await page.getByLabel("Name the new coin").fill("velvet");
+await page.getByLabel("Your mask").selectOption("falls in 90 seconds");
 await press("Make it from a new wallet");
-await press("Now find out who they are");
+await page.getByText("Point at a bill on the wall.").waitFor({ timeout: 90_000 });
+console.log("four encores are out");
 assert.equal(await page.locator(".tonight .poster").count(), 4);
-for (const link of await page.getByRole("button", { name: "Check the proof" }).all()) await link.click();
-await page.waitForFunction(() => [...document.querySelectorAll(".tonight button")].filter((node) => node.textContent === "The proof holds").length === 4);
+assert.equal(await page.locator(".tonight .poster[data-dated]").count(), 3);
+for (let left = 4; left; left--) await page.getByRole("button", { name: "Check the proof" }).first().click();
+await page.waitForFunction(() => [...document.querySelectorAll(".tonight button")].filter((node) => node.textContent === "The proof holds, and the seal will open").length === 3, undefined, { timeout: 60_000 });
+assert.equal(await page.getByRole("button", { name: "The proof holds", exact: true }).count(), 1);
 
-const refusals = [/stands behind another coin/, /proof does not check out/, /proof does not check out/, /Refused/, /Only the wallet that made this coin/, /did not live/];
+const refusals = [/stands behind another coin/, /proof does not check out/, /proof does not check out/, /Refused/, /Only the wallet that made this coin/, /did not live/, /does not open the seal/];
 for (const [i, refusal] of refusals.entries()) {
   const trial = page.locator(".cheats > div").nth(i);
   await trial.getByRole("button").click();
   await trial.getByText("Refused.").waitFor();
   assert.match(await trial.locator("output").textContent(), refusal);
 }
+assert.equal(await page.locator(".tonight .fallen").count(), 0);
+const guess = page.locator(".poster.open").first(), said = await guess.locator("b").textContent();
+await guess.click();
+await page.getByText(`You say ${said}.`).waitFor();
 await shot("encore");
-for (let i = 0; i < 17 && !await page.locator(".poster.right").count(); i++) await page.locator(".poster.open").first().click();
-assert.match(await text(".backstage"), /Found after \d+ (try|tries)/);
-await shot("guessed");
+console.log("nothing could be cheated, and the masks are still on");
+
+await page.waitForFunction(() => document.querySelectorAll(".tonight .fallen").length === 3, undefined, { timeout: 150_000 });
+assert.match(await text(".tonight .mine .until"), /^It was MOONPIE$/);
+const truth = await text(".tonight .target .until"), after = await text(".backstage");
+assert.match(truth, /^It was [A-Z]+$/);
+assert.ok(after.includes(truth === `It was ${said}` ? "You got it, by luck: one in 16." : `${truth}, not ${said}.`), after);
+assert.match(after, /VELVET is yours, the maker of MOONPIE/);
+assert.match(after, /set no date\. That mask stays on/);
+await page.waitForTimeout(1000); // for the last one to turn around
+await shot("fallen");
 assert.deepEqual(errors, []);
 await close();
-console.log("the rehearsal works, from the first coin to the last guess");
+console.log("the rehearsal works, and the masks fell on time");
 process.exit(0);

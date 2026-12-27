@@ -1,15 +1,17 @@
 // What a maker does, on the test network: a coin that lives, a line in the book, and the encore.
 import { getAddress, isAddress, parseEther } from "viem";
-import { PAGE, vouchFor } from "../js/book.js";
+import { PAGE } from "../js/book.js";
 import { bookAbi, readBook, readCoin, readCrowd, tokenAbi } from "../js/chain.js";
 import { bytesToHex } from "../js/curve.js";
+import { roundAt } from "../js/drand.js";
 import { addressOfCoin, coreAbi, encodeParams, registryAbi, signCreation } from "../js/openfour.js";
 import { recordFromFile, recordFromSignature, recordMessage, recordToFile } from "../js/record.js";
-import { button, clock, el, save, show, wait } from "./ui.js";
+import { button, clock, el, helper, save, show } from "./ui.js";
 import { chainId, client, connectWallet, network, send, signMessage } from "./wallet.js";
 
 const { book, core, registry, money } = network, RAISE = parseEther("10000");
 const read = (address, abi, functionName, args) => client.readContract({ address, abi, functionName, args });
+let worker;
 
 export async function makersPage(root) {
   if (!book) return show(root, el("p.paper", "Encore is not on the test network yet. The rehearsal shows how it works."));
@@ -31,10 +33,10 @@ function steps(node, names) {
 const field = (label, props) => { const input = el("input", { autocomplete: "off", spellcheck: false, ...props }); return [input, el("label", label, input)]; };
 
 /** Make a coin with the connected wallet. With a record, it is one that has our module. */
-async function create({ name, symbol }, presetId, paramsFor = async () => "0x") {
-  const maker = await connectWallet(), requestId = BigInt("0x" + bytesToHex(crypto.getRandomValues(new Uint8Array(8))));
+async function create({ name, symbol, requestId = BigInt("0x" + bytesToHex(crypto.getRandomValues(new Uint8Array(8)))) }, presetId, paramsFor = async () => "0x") {
+  const maker = await connectWallet();
   const [implementation, deployer] = await Promise.all([read(registry, registryAbi, "getPresetTokenImpl", [presetId]), read(registry, registryAbi, "createDeployer")]);
-  const token = addressOfCoin({ requestId, presetId, maker, implementation, deployer }), params = await paramsFor(token, maker);
+  const token = addressOfCoin({ requestId, presetId, maker, implementation, deployer }), params = await paramsFor(token, maker, requestId);
   const until = Math.floor(Date.now() / 1000) + 1800;
   await send(core, coreAbi, "createToken", await signCreation({ chainId, maker, presetId, requestId, until, name, symbol, raise: RAISE, money, params }));
   return token;
@@ -71,8 +73,8 @@ function second(coin) {
     const token = coin.value.trim();
     if (!token) return show(status, "The address of a coin you made.");
     if (!isAddress(token, { strict: false })) return show(status, "This is not an address.");
-    const [{ maker, seen, line, vouch }, trial] = await Promise.all([readCoin(client, book, getAddress(token)), read(book, bookAbi, "trial")]);
-    const left = seen + Number(trial) - Date.now() / 1000;
+    const [{ maker, seen, line, vouch }, trial, { timestamp }] = await Promise.all([readCoin(client, book, getAddress(token)), read(book, bookAbi, "trial"), client.getBlock()]);
+    const left = seen + Number(trial) - Number(timestamp); // by the chain's clock, because the contract goes by that
     if (!maker) return show(status, "This coin was not made here.");
     if (line) return show(status, `It is in the book, on line ${line}.${vouch ? " It is an encore itself." : ""}`);
     go.hidden = false;
@@ -101,6 +103,7 @@ function second(coin) {
 function third() {
   const file = el("input", { type: "file", accept: ".json,application/json" }), progress = el("div");
   const [name, nameLabel] = field("Name", { value: "Second Night", maxLength: 40 }), [symbol, symbolLabel] = field("Symbol", { value: "SECOND", maxLength: 10 });
+  const DAY = 86_400, mask = el("select", { name: "mask" }, [[30 * DAY, "falls in 30 days"], [7 * DAY, "falls in 7 days"], [365 * DAY, "falls in a year"], [600, "falls in ten minutes, to see it happen"], [0, "stays on"]].map(([value, text]) => el("option", { value }, text)));
   const [existing, existingLabel] = field(["Its address ", el("small", "from Four.meme's own answer, or of a coin that exists")], { placeholder: "0x…" });
 
   /** A roll call that our coin was at, of the last day or two. If there is none, call one. */
@@ -120,22 +123,33 @@ function third() {
   }
   async function prove(token, next) {
     if (!file.files[0]) throw new Error("Choose your record file first.");
-    const record = recordFromFile(await file.files[0].text()), call = await crowdFor(record);
-    next(); await wait(50); // let the page draw first
-    return { page: call.page, time: call.time, proof: "0x" + bytesToHex(vouchFor(record, { chainId, book, keys: call.keys, living: call.living }, token)) };
+    const record = recordFromFile(await file.files[0].text()), call = await crowdFor(record), left = Number(mask.value);
+    next();
+    worker ??= helper("proof-worker.js");
+    const { proof, mask: { round, seal } } = await worker.ask("prove", record, { chainId, book, keys: call.keys, living: call.living }, token, left && roundAt(Date.now() / 1000 + left));
+    return { page: call.page, time: call.time, proof: "0x" + bytesToHex(proof), round, seal: "0x" + bytesToHex(seal) };
   }
+  const toBook = (token, { page, time, proof, round, seal }) => send(book, bookAbi, "vouch", [token, BigInt(page), BigInt(time), proof, BigInt(round), seal]);
   const done = (token) => progress.append(el("p", "Done. ", el("a", { href: `#/coin/${token}` }, "See what a buyer sees")));
 
+  let ahead; // a coin whose proof is in the book already, if making the coin itself did not work out
   const make = button("Make it, with a proof", async () => {
-    const next = steps(progress, ["Find a fresh roll call", "Make the proof, in this page", "Make the coin"]);
+    const dated = Number(mask.value) > 0, coin = ahead ?? { name: name.value, symbol: symbol.value };
+    const next = steps(progress, ["Find a fresh roll call", dated ? "Make the proof and the seal, in this page" : "Make the proof, in this page", dated && "Send both to the book", "Make the coin"].filter(Boolean));
     next();
-    const token = await create({ name: name.value, symbol: symbol.value }, BigInt(network.encore), async (token, maker) => {
+    const token = await create(coin, BigInt(network.encore), async (token, maker, requestId) => {
+      if (ahead) { next(); next(); next(); return "0x"; }
       const old = file.files[0] && await readCoin(client, book, getAddress(recordFromFile(await file.files[0].text()).coin));
       if (old?.maker === getAddress(maker)) throw new Error("This wallet made the old coin. Switch to a new one, or everybody will know.");
-      const params = encodeParams(await prove(token, next));
+      const papers = await prove(token, next);
       next();
-      return params;
+      if (!papers.round) return encodeParams(papers);
+      await toBook(token, papers);
+      ahead = { ...coin, requestId };
+      next();
+      return "0x";
     });
+    ahead = undefined;
     next();
     done(token);
   });
@@ -143,16 +157,17 @@ function third() {
     if (!isAddress(existing.value.trim(), { strict: false })) throw new Error("This is not an address.");
     const token = getAddress(existing.value.trim()), next = steps(progress, ["Find a fresh roll call", "Make the proof, in this page", "Send it to the book"]);
     next();
-    const { page, time, proof } = await prove(token, next);
+    const papers = await prove(token, next);
     next();
     await connectWallet();
-    await send(book, bookAbi, "vouch", [token, BigInt(page), BigInt(time), proof]);
+    await toBook(token, papers);
     next();
     done(token);
   }, "button.quiet");
   return el("section.paper", el("h2", "III. Encore"),
     el("p", "Switch to a new wallet first, one that never got money from the old one. On a real network, use another browser and another connection, too."),
-    el("label", "Your record", file),
+    el(".two", el("label", "Your record", file), el("label", "Your mask", mask)),
+    el("p.small", "A mask with a date falls by itself. From that day on everybody can see which coin was yours, and you cannot put it off. Buyers have a reason to like that."),
     el(".two", { style: { "margin-top": "22px" } }, el("div", el("h3", "Make a new coin"), el("form", { onsubmit: (event) => event.preventDefault() }, nameLabel, symbolLabel, el("p", make))),
       el("div", el("h3", "Or stand behind a coin made elsewhere"), el("form", { onsubmit: (event) => event.preventDefault() }, existingLabel, el("p", vouch)))),
     progress);

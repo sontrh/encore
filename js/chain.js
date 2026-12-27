@@ -3,7 +3,7 @@ import { createPublicClient, fallback, http, parseAbi } from "viem";
 import { bscTestnet } from "viem/chains";
 import { hexToBytes } from "./curve.js";
 import { PAGE } from "./book.js";
-import { coreAbi, customDataOf, moduleAbi } from "./openfour.js";
+import { papersIn } from "./mask.js";
 import networks from "./networks.json" with { type: "json" };
 
 export { networks };
@@ -18,6 +18,8 @@ export const bookAbi = parseAbi([
   "function lines(uint256 from, uint256 to) view returns (address[] tokens, bytes[] keys)",
   "function encores(uint256) view returns (address)",
   "function coins(address token) view returns (uint256 sum, address pair, uint40 seen, bool first, bool alive, uint128 least, uint128 most, uint32 line, uint32 page, uint40 time, uint16 crowd)",
+  "function masks(address token) view returns (uint64 round, address papers, address behind)",
+  "function papersOf(address token) view returns (bytes)",
   "function living(uint256 page, uint256 time) view returns (uint256)",
   "function lastCall(uint256 page) view returns (uint256)",
   "function facts(address token) view returns (address maker, address money)",
@@ -25,10 +27,12 @@ export const bookAbi = parseAbi([
   "function begin(address token)",
   "function enter(address token, bytes key)",
   "function rollCall(uint256 page)",
-  "function vouch(address token, uint256 page, uint256 time, bytes proof)",
+  "function vouch(address token, uint256 page, uint256 time, bytes proof, uint64 round, bytes seal)",
+  "function unmask(uint256 secret, uint256 line)",
   "error UnknownCoin()", "error MoneyNotAccepted()", "error NoPool()", "error NotYourCoin()", "error TooEarly()", "error NotAlive()",
   "error AlreadyEntered()", "error BadKey()", "error NoSuchPage()", "error OldRollCall()", "error CrowdTooSmall()",
-  "error AlreadyVouched()", "error RecordUsed()", "error BadProof()", "error PrecompileFailed()",
+  "error AlreadyVouched()", "error RecordUsed()", "error BadProof()", "error BadDate()", "error BadSeal()", "error WrongSecret()",
+  "error PrecompileFailed()", "error CannotStore()",
   "error NoRecord()", "error OnlyOpenFour()",
 ]);
 
@@ -91,12 +95,12 @@ export async function readNames(client, tokens) {
 /** What the book has on one coin, and who made it. `maker` is undefined if it is no coin of Four.meme's. */
 export async function readCoin(client, book, token) {
   const read = reader(client, book, bookAbi);
-  const [[, pair, seen, , alive, least, most, line, page, time, crowd], facts, held] = await Promise.all([
-    read("coins", token), read("facts", token).catch(() => []), read("held", token).catch(() => [0n, 0n]),
+  const [[, pair, seen, , alive, least, most, line, page, time, crowd], facts, held, [round, , behind]] = await Promise.all([
+    read("coins", token), read("facts", token).catch(() => []), read("held", token).catch(() => [0n, 0n]), read("masks", token),
   ]);
   return {
     token, maker: facts[0], money: facts[1], pair, seen: Number(seen), alive, least, most, line: Number(line),
-    held: held[0], own: held[1], vouch: crowd ? { page: Number(page), time: Number(time), crowd: Number(crowd) } : undefined,
+    held: held[0], own: held[1], vouch: crowd ? { page: Number(page), time: Number(time), crowd: Number(crowd), round: Number(round), behind: behind === ZERO ? undefined : behind } : undefined,
   };
 }
 
@@ -109,9 +113,13 @@ export async function readCrowd(client, book, page, time) {
   return { page, time, living, tokens, keys: keys.map((key) => hexToBytes(key.slice(2))) };
 }
 
-/** The proof that a coin was made with, if its preset has our module. */
-export async function readParams(client, openFour, token) {
-  const module = customDataOf(await client.readContract({ address: openFour, abi: coreAbi, functionName: "tokens", args: [token] }));
-  if (module === ZERO) return undefined;
-  return client.readContract({ address: module, abi: moduleAbi, functionName: "getInitParams" }).catch(() => undefined);
+/** The proof that came with a coin, and its mask. */
+export async function readPapers(client, book, token, round) {
+  return papersIn(hexToBytes((await reader(client, book, bookAbi)("papersOf", token)).slice(2)), round);
+}
+
+/** The coins whose makers have shown themselves behind a newer one: they hide nobody any more. */
+export async function readUnmasked(client, book, tokens) {
+  const read = reader(client, book, bookAbi);
+  return new Set((await Promise.all(tokens.map((token) => read("masks", token)))).map(([, , behind]) => behind).filter((behind) => behind !== ZERO));
 }

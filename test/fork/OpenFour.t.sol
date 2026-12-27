@@ -126,8 +126,9 @@ contract OpenFourForkTest is Test {
         core.createToken(args, signed);
 
         // and with one there is.
-        bytes memory proof =
-            Prover.prove(book.crowd(0, _now()), book.scope(), book.messageFor(token), Prover.Witness(5, _secret(5), 1));
+        bytes memory proof = Prover.prove(
+            book.crowd(0, _now()), book.scope(), book.messageFor(token, 0, ""), Prover.Witness(5, _secret(5), 1)
+        );
         before = gasleft();
         assertEq(_create(fresh, ENCORE, abi.encode(EncoreModule.Params(0, _now(), proof))), token);
         emit log_named_uint("gas to make a coin with a proof", before - gasleft());

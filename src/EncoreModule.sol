@@ -36,7 +36,8 @@ contract EncoreModule is Initializable, IOpenFourCustomDataModule, IOpenFourModu
     }
 
     /// @inheritdoc IOpenFourCustomDataModule
-    /// @param params abi.encode(Params), or nothing if the book has the proof already
+    /// @param params abi.encode(Params), or nothing if the book has the proof already. A mask with a date always goes
+    ///        ahead like that: its seal is too long to be kept in here
     function init(address token_, address core_, bytes calldata params, string calldata moduleVersion)
         external
         override
@@ -51,7 +52,7 @@ contract EncoreModule is Initializable, IOpenFourCustomDataModule, IOpenFourModu
         if (crowd == 0) {
             if (params.length == 0) revert NoRecord();
             Params memory p = abi.decode(params, (Params));
-            book.vouch(token_, p.page, p.time, p.proof);
+            book.vouch(token_, p.page, p.time, p.proof, 0, "");
         }
     }
 

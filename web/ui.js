@@ -28,6 +28,8 @@ export function clock(seconds) {
   return parts.filter(Boolean).join(" ");
 }
 
+export const date = (time) => new Date(time * 1000).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" });
+
 let hide;
 export function toast(message) {
   const node = $("#toast");
@@ -53,6 +55,24 @@ export function button(text, action, kind = "button") {
   return node;
 }
 
+/** A worker as a set of functions. `on` gets what it says without being asked. */
+export function helper(file, on = {}) {
+  const worker = new Worker(new URL(file, document.baseURI), { type: "module" }), waiting = new Map();
+  let last = 0;
+  worker.onmessage = ({ data }) => {
+    if (data.event) return on[data.event]?.(data.detail);
+    const { resolve, reject } = waiting.get(data.id);
+    waiting.delete(data.id);
+    if (data.error === undefined) resolve(data.result);
+    else reject(new Error(data.error));
+  };
+  worker.onerror = (event) => { for (const { reject } of waiting.values()) reject(new Error(event.message || "This browser cannot run that part of the page.")); waiting.clear(); };
+  return {
+    ask: (name, ...args) => new Promise((resolve, reject) => { waiting.set(++last, { resolve, reject }); worker.postMessage({ id: last, name, args }); }),
+    stop: () => worker.terminate(),
+  };
+}
+
 /** A coin's bill on the wall: its name, its maker, a bulb that says whether it lives, and how full its pool is. */
 export function poster({ symbol, maker, token, mine }, { level, lit } = {}) {
   return el(`li.poster${mine ? ".mine" : ""}${lit ? ".lit" : ""}`, { "data-token": token, title: `${symbol}\n${token}\nmade by ${maker}` },
@@ -64,8 +84,11 @@ export function poster({ symbol, maker, token, mine }, { level, lit } = {}) {
 const REASONS = {
   AlreadyEntered: "This coin is in the book already.",
   AlreadyVouched: "Somebody stands behind this coin already.",
+  BadDate: "A mask can fall within a year from now, not later and not in the past.",
   BadKey: "This key is not usable, or it is in the book already.",
   BadProof: "The proof does not check out.",
+  BadSeal: "This seal has the wrong length.",
+  CannotStore: "There was not enough gas to store the proof.",
   CoreErrRequestExpired: "Took too long. Try again.",
   CrowdTooSmall: "Fewer than 16 living coins on this page: no crowd to hide in.",
   MoneyNotAccepted: "The book does not take coins that trade in this money.",
@@ -77,6 +100,8 @@ const REASONS = {
   RecordUsed: "This record stands behind another coin. One living coin, one encore.",
   TooEarly: "The trial is not over.",
   UnknownCoin: "Not a coin that was made on Four.meme.",
+  WrongSecret: "This is not the secret behind any coin.",
+  "does not open": "It does not open the seal. Only the number of the right day does, and nobody has that yet.",
 };
 export const reason = (error) => {
   const name = error?.walk?.((e) => e?.data?.errorName)?.data?.errorName ?? Object.keys(REASONS).find((key) => error?.message?.includes(key));

@@ -1,6 +1,8 @@
 // The rehearsal's other thread: the chain, the time, and everybody but the visitor.
 import { bytesToHex, hexToBytes, randomScalar } from "../js/curve.js";
-import { crowdOf, vouchFor, checkVouch } from "../js/book.js";
+import { crowdOf, vouchFor, checkVouch, FOR_EVER } from "../js/book.js";
+import { fetchSignature, roundAt } from "../js/drand.js";
+import { maskUntil, papersIn, takeOff, willFall } from "../js/mask.js";
 import { encodeParams } from "../js/openfour.js";
 import { publicKey } from "../js/proof.js";
 import { CHAIN, DAY, RAISE, Theatre, TRIAL } from "./engine.js";
@@ -15,7 +17,7 @@ const tell = (event, detail) => postMessage({ event, detail });
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let theatre, coins, call, serial = 1n;
-const backers = new Map(); // which coin is behind each encore: what the page asks when the visitor guesses
+const backers = new Map(); // which coin is behind each encore. Only the people in question know this
 
 const acts = {
   /** Twenty-one coins sell out on the same day. One is the visitor's. */
@@ -66,7 +68,7 @@ const acts = {
   },
 
   async roll() {
-    theatre.time += DAY;
+    theatre.time = Math.max(theatre.time + DAY, Math.floor(Date.now() / 1000));
     const { gas } = await theatre.write("rollCall", [0n]);
     const time = await theatre.read("lastCall", 0n), living = await theatre.read("living", 0n, time);
     const [entered] = await theatre.read("count"), [, keys] = await theatre.read("lines", 0n, entered);
@@ -75,12 +77,25 @@ const acts = {
   },
 
   /** A new wallet makes a new coin, with a proof. The secret is only used here, to make it. */
-  encore: async (secret, symbol) => encore(coins.find(({ mine }) => mine), secret, symbol),
+  encore: async (secret, symbol, round) => encore(coins.find(({ mine }) => mine), BigInt(secret), symbol, round),
 
-  /** Others do the same tonight, so that there is something to compare with. */
-  async others() {
+  /** Others do the same tonight, so that there is something to compare with. One of them never wants to be known. */
+  async others(round) {
     const behind = shuffled(coins.filter(({ mine, line }) => !mine && line !== undefined)).slice(0, 3);
-    for (const [i, coin] of behind.entries()) tell("encore", await encore(coin, coin.secret, NEW[i]));
+    for (const [i, coin] of behind.entries()) tell("encore", await encore(coin, coin.secret, NEW[i], i === 1 ? 0 : round));
+  },
+
+  /** The date has come. One number from drand opens all the seals, and nobody is asked. */
+  async fall(round) {
+    const signature = await fetchSignature(round);
+    for (const token of backers.keys()) {
+      const papers = await papersOf(token);
+      if (papers.mask.round !== round) continue;
+      const { secret, line } = takeOff(papers, call, call.keys, signature);
+      const { gas } = await theatre.write("unmask", [secret, BigInt(line)]);
+      tell("fallen", { token, gas, behind: (await theatre.read("masks", token))[2] });
+      await pause(700);
+    }
   },
 
   /** Try to break it. Every one of these has to be refused by the contracts. */
@@ -95,6 +110,12 @@ const acts = {
     }
     if (name === "nobody") return void await make("0x" + bytesToHex(vouchForStranger(await next())));
     if (name === "none") return void await theatre.create(maker, serial, "0x");
+    if (name === "early") {
+      for (const token of backers.keys()) {
+        const papers = await papersOf(token);
+        if (papers.mask.round) return void takeOff(papers, call, call.keys, await fetchSignature(roundAt(Date.now() / 1000) - 2));
+      }
+    }
     if (name === "steal") {
       const theirs = coins.find(({ line, mine }) => line !== undefined && !mine);
       return void await theatre.write("enter", [theirs.token, "0x" + bytesToHex(publicKey(randomScalar()))], maker);
@@ -110,11 +131,15 @@ const acts = {
     }
   },
 
-  verify: async (token, proof) => checkVouch(call, token, hexToBytes(proof.slice(2))),
-  behind: async (token) => backers.get(token),
+  /** From what the contract keeps, as a buyer would. */
+  async verify(token) {
+    const papers = await papersOf(token);
+    return { proof: checkVouch(call, token, papers.proof, papers.mask), seal: papers.mask.round ? willFall(papers, call, token) : undefined };
+  },
 };
 
-const prove = (secret, line, token) => "0x" + bytesToHex(vouchFor({ secret: BigInt(secret), key: call.keys[line] }, call, token));
+const papersOf = async (token) => papersIn(hexToBytes((await theatre.read("papersOf", token)).slice(2)), (await theatre.read("masks", token))[0]);
+const prove = (secret, line, token, mask) => "0x" + bytesToHex(vouchFor({ secret: BigInt(secret), key: call.keys[line] }, call, token, mask));
 
 /** A made-up key at a stranger's place: the best somebody without a record can do. */
 function vouchForStranger(token) {
@@ -124,12 +149,15 @@ function vouchForStranger(token) {
   return vouchFor({ secret, key: keys[line] }, { ...call, keys }, token);
 }
 
-async function encore(coin, secret, symbol) {
+/** The proof comes with the coin. If the mask has a date, the proof and the seal go ahead, straight to the book. */
+async function encore(coin, secret, symbol, round) {
   const maker = wallet(), requestId = serial++, token = await theatre.addressOf(requestId, maker);
-  const proof = prove(secret, coin.line, token);
-  const { gas } = await theatre.create(maker, requestId, encodeParams({ page: 0, time: call.time, proof }));
+  const mask = round ? maskUntil(round, { secret }, call, token) : FOR_EVER, proof = prove(secret, coin.line, token, mask);
+  let gas = 0;
+  if (round) ({ gas } = await theatre.write("vouch", [token, 0n, BigInt(call.time), proof, BigInt(round), "0x" + bytesToHex(mask.seal)], maker));
+  gas += (await theatre.create(maker, requestId, round ? "0x" : encodeParams({ page: 0, time: call.time, proof }))).gas;
   backers.set(token, coin.token);
-  return { symbol, maker, token, proof, gas, tag: "0x" + bytesToHex(hexToBytes(proof.slice(2)).subarray(0, 96)) };
+  return { symbol, maker, token, gas, round };
 }
 
 // One thing at a time, in the order it was asked.

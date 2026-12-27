@@ -2,26 +2,15 @@
 // The work happens in rehearsal-worker.js.
 import { bytesToHex, word } from "../js/curve.js";
 import { randomRecord } from "../js/record.js";
-import { busy, button, el, plural, poster, reason, short, show, toast } from "./ui.js";
+import { roundAt, timeOf } from "../js/drand.js";
+import { busy, button, clock, el, helper, plural, poster, reason, short, show } from "./ui.js";
 
-const ACTS = ["Opening night", "The month", "The book", "Encore", "Who was it?"];
+const ACTS = ["Opening night", "The month", "The book", "Encore", "The masks fall"];
+const MASK = 90; // seconds that a mask stays on in here
 
 export function startRehearsal(root) {
-  const worker = new Worker(new URL("rehearsal-worker.js", document.baseURI), { type: "module" });
-  const waiting = new Map(), listeners = {};
-  let serial = 0;
-  worker.onmessage = ({ data }) => {
-    if (data.event) return listeners[data.event]?.(data.detail);
-    const { resolve, reject } = waiting.get(data.id);
-    waiting.delete(data.id);
-    if (data.error) reject(new Error(data.error));
-    else resolve(data.result);
-  };
-  worker.onerror = (event) => toast(`The rehearsal stopped: ${event.message}`);
-  const ask = (name, ...args) => new Promise((resolve, reject) => {
-    waiting.set(++serial, { resolve, reject });
-    worker.postMessage({ id: serial, name, args });
-  });
+  const listeners = {}, { ask, stop } = helper("rehearsal-worker.js", listeners);
+  let timer;
 
   const program = el("ol.program", ACTS.map((name) => el("li", name)));
   const act = (now) => [...program.children].forEach((node, i) => { node.className = i < now ? "done" : i === now ? "now" : ""; });
@@ -92,66 +81,104 @@ export function startRehearsal(root) {
         crowd = call.crowd;
         sign.textContent = `Roll call: ${crowd} coins are alive today.`;
         whisper(secret(), el("p", `The contract looked at every coin in the book again. These ${crowd} are the crowd you stand in. Checking them cost ${call.gas.toLocaleString("en")} gas, and anybody can do it.`),
-          el("p", "Now for the encore: a new coin, from a wallet that nobody has ever seen."), ask4("Name the new coin", "VELVET", "Make it from a new wallet", encore));
+          el("p", "Now for the encore: a new coin, from a wallet that nobody has ever seen. Nobody will know that it is you. Unless you set a date for your mask to fall: buyers like that, because it gives them somebody to blame."), encoreForm());
       }));
   }
 
   // 4. Encore
+  const encoreForm = () => {
+    const mask = el("select", el("option", { value: "date" }, "falls in 90 seconds"), el("option", { value: "never" }, "stays on"));
+    const form = ask4("Name the new coin", "VELVET", "Make it from a new wallet", (symbol) => encore(symbol, mask.value === "date"));
+    form.lastChild.before(el("label", "Your mask", mask));
+    return form;
+  };
   const ribbon = (coin) => {
     const node = poster(coin, { lit: true }), answer = el("button.link", { type: "button", onclick: async () => {
       answer.disabled = true;
-      answer.textContent = await ask("verify", coin.token, coin.proof) ? "The proof holds" : "Wrong!";
+      answer.textContent = "Checking…";
+      const { proof, seal } = await ask("verify", coin.token);
+      answer.textContent = !proof || seal === false ? "Wrong!" : seal ? "The proof holds, and the seal will open" : "The proof holds";
     } }, "Check the proof");
-    node.append(el("span.ribbon", `Encore: 1 of ${crowd}`), answer);
+    node.append(el("span.ribbon", `Encore: 1 of ${crowd}`), el("span.until", coin.round ? "Mask with a date" : "Mask stays on"), answer);
+    if (coin.round) node.dataset.dated = "";
     return node;
   };
 
-  async function encore(symbol) {
+  let round; // of drand, when the masks fall
+  async function encore(symbol, dated) {
     act(3);
-    whisper(secret(), busy(`Proving that one of the ${crowd} living coins is yours…`));
-    mine = await ask("encore", record.secret, symbol);
+    round = roundAt(Date.now() / 1000 + MASK);
+    whisper(secret(), busy(dated ? `Proving that one of the ${crowd} living coins is yours, and sealing your record until the date…` : `Proving that one of the ${crowd} living coins is yours…`));
+    mine = await ask("encore", record.secret, symbol, dated ? round : 0);
     tonight.append(el("li.cue", "Tonight"), ribbon({ ...mine, mine: true }));
     sign.textContent = `${mine.symbol} is out, by a wallet nobody knows. Somebody with a record stands behind it.`;
     listeners.encore = (coin) => tonight.append(ribbon(coin));
     whisper(el("p", `The proof went to the chain with the coin. It says: "one of these ${crowd} living coins is mine, and I never used it before". The contract checked it, for ${mine.gas.toLocaleString("en")} gas in all, and does not know which one it was.`),
       el("p", "The new wallet is ", el("code", short(mine.maker)), ". Only you know that it is yours. Three other makers are having an encore tonight, too."), busy("Waiting for them…"));
-    await ask("others");
+    await ask("others", round);
     backstage.lastChild.remove();
-    backstage.append(button("Now find out who they are", guess));
     show(extra, cheats());
+    guess();
   }
 
-  // 5. Who was it?
+  // 5. The masks fall
   function guess() {
     act(4);
-    const target = [...tonight.querySelectorAll(".poster:not(.mine)")][0], name = target.querySelector("b").textContent, token = target.dataset.token;
+    const target = tonight.querySelector(".poster[data-dated]:not(.mine)"), name = target.querySelector("b").textContent;
     target.classList.add("target");
-    sign.textContent = `${name} was made by one of the ${crowd - 1} others. Which one? Point at a bill on the wall.`;
-    const score = el("p");
-    let tries = 0;
-    whisper(el("p", `You have seen everything the chain shows. Who is behind ${name}?`), score);
-    ask("behind", token).then((answer) => {
-      for (const node of wall.children) {
-        if (node.classList.contains("mine") || !node.classList.contains("entered")) continue;
-        node.tabIndex = 0;
-        node.role = "button";
-        node.classList.add("open");
-        const point = () => {
-          if (!node.classList.contains("open")) return;
-          tries++;
-          const right = node.dataset.token === answer;
-          node.classList.remove("open");
-          node.classList.add(right ? "right" : "wrong");
-          if (right) {
-            wall.querySelectorAll(".open").forEach((other) => other.classList.remove("open"));
-            show(score, el("b", `Found after ${plural(tries, "try", "tries")}.`), ` Going through the list blindly takes ${(crowd / 2).toFixed(0)} on average, and nobody but this page could tell you when you are right: it plays the others itself.`);
-            sign.textContent = "On a real chain, nobody could tell you.";
-          } else score.textContent = `Not that one. ${plural(tries, "try", "tries")} so far.`;
-        };
-        node.onclick = point;
-        node.onkeydown = (event) => ["Enter", " "].includes(event.key) && (event.preventDefault(), point());
-      }
-    });
+    const left = el("b"), choice = el("p", "Point at a bill on the wall."), open = [...wall.children].filter((node) => !node.classList.contains("mine") && node.classList.contains("entered"));
+    let chosen;
+    backstage.append(el("p", `Now you. You have seen everything the chain shows. Who is behind ${name}? You will know in `, left, "."), choice);
+    for (const node of open) {
+      Object.assign(node, { tabIndex: 0, role: "button" }).classList.add("open");
+      const point = () => {
+        if (!node.classList.contains("open")) return;
+        chosen?.classList.remove("chosen");
+        (chosen = node).classList.add("chosen");
+        choice.textContent = `You say ${node.querySelector("b").textContent}. You can still change your mind.`;
+      };
+      node.onclick = point;
+      node.onkeydown = (event) => ["Enter", " "].includes(event.key) && (event.preventDefault(), point());
+    }
+    const tick = () => {
+      const seconds = timeOf(round) - Date.now() / 1000;
+      left.textContent = clock(Math.max(0, seconds));
+      sign.textContent = `Who is behind ${name}? The mask falls in ${left.textContent}.`;
+      if (seconds > -1) return;
+      clearInterval(timer);
+      open.forEach((node) => node.classList.remove("open"));
+      fall(target.dataset.token, chosen);
+    };
+    clearInterval(timer);
+    timer = setInterval(tick, 500);
+    tick();
+  }
+
+  async function fall(target, chosen) {
+    const nameOf = (token) => bill(token).querySelector("b").textContent, stays = [...tonight.querySelectorAll(".poster:not([data-dated]) b")].map((node) => node.textContent);
+    sign.textContent = "The date has come. drand's number is out, and the seals open…";
+    whisper(busy("Taking the masks off…"));
+    listeners.fallen = ({ token, behind }) => {
+      const node = tonight.querySelector(`[data-token="${token}"]`);
+      node.classList.add("fallen");
+      node.querySelector(".until").textContent = `It was ${nameOf(behind)}`;
+      node.querySelector("button").remove();
+      if (token !== target) return;
+      bill(behind).classList.add("right");
+      if (chosen && chosen.dataset.token !== behind) chosen.classList.add("wrong");
+      const said = chosen?.querySelector("b").textContent, it = nameOf(behind), coin = node.querySelector("b").textContent;
+      sign.textContent = `${coin} was made by the maker of ${it}.`;
+      whisper(el("p", el("b", !said ? `It was ${it}. You did not say anybody.` : said === it ? `It was ${it}. You got it, by luck: one in ${crowd - 1}.` : `It was ${it}, not ${said}.`)),
+        el("p", "Nobody was asked, and nobody could have stopped it. Each secret came out from under its seal, and the contract checked that it belongs to the coin."),
+        mine.round > 0 && el("p", `Your mask fell as well. Everybody can see now that ${mine.symbol} is yours, the maker of ${me.symbol}.`),
+        stays.length > 0 && el("p", `${stays.join(" and ")} set no date. ${stays.length > 1 ? "Those masks stay" : "That mask stays"} on, and not even this page will tell you more.`));
+    };
+    try {
+      await ask("fall", round);
+    } catch (error) {
+      sign.textContent = "The masks are still on.";
+      whisper(el("p", `drand's number could not be fetched: ${error.message}. Without it nobody can open the seals.`), button("Try again", () => fall(target, chosen)));
+    }
   }
 
   function cheats() {
@@ -162,6 +189,7 @@ export function startRehearsal(root) {
       ["none", "Make a coin with no proof at all"],
       ["steal", "Enter a stranger's coin as if it were yours"],
       ["pump", "Give a dead coin a new trial, and pump its pool to a hundred times the money for ten of the thirty days"],
+      ["early", "Open somebody's seal with the newest number that drand has"],
     ];
     return el("section.paper", el("h2", "Try to cheat"), el("p", "Each of these goes to the same contracts."), el(".cheats", tries.map(([name, text]) => {
       const answer = el("output");
@@ -177,5 +205,5 @@ export function startRehearsal(root) {
     })));
   }
 
-  return () => worker.terminate();
+  return () => { stop(); clearInterval(timer); };
 }

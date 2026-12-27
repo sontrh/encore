@@ -6,6 +6,7 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {BLS} from "./lib/BLS.sol";
 import {OneOfMany} from "./lib/OneOfMany.sol";
+import {Stored} from "./lib/Stored.sol";
 import {IClassicLauncher, IPair, IPairs} from "./interfaces/IFourMeme.sol";
 import {IOpenFourCore} from "./openfour/interfaces/IOpenFourCore.sol";
 
@@ -15,6 +16,10 @@ import {IOpenFourCore} from "./openfour/interfaces/IOpenFourCore.sol";
 ///         this page is mine", and that the key was never used before. It learns nothing else, so neither does anybody.
 ///
 ///         One living coin is good for one encore. If the new coin lives too, its maker can enter it in turn.
+///
+///         Whoever stands behind a coin wears a mask, and may set a date for it to fall. Then their secret number comes
+///         along, under a seal that drand's timelock opens on that day, and everybody can see whose coin it was. Nobody
+///         can put that off, the maker included.
 /// @dev No owner, no pause, no upgrade, and no money in it.
 contract EncoreBook {
     struct Coin {
@@ -31,10 +36,18 @@ contract EncoreBook {
         uint16 crowd; // and how many living coins were on it. Zero: nobody stands behind this coin
     }
 
+    struct Mask {
+        uint64 round; // of drand. Once it is out, so is the number under the seal. Zero: the mask stays on
+        address papers; // where the proof and the seal are stored
+        address behind; // the coin in the book, once the mask is off
+    }
+
     /// @notice Lines on a page. A proof is about one page, so this is the largest crowd there is.
     uint256 public constant PAGE = OneOfMany.MAX_KEYS;
     /// @notice With fewer living coins than this on a page, a proof would point at somebody.
     uint256 public constant MIN_CROWD = 16;
+    /// @notice The length of a seal: see js/seal.js.
+    uint256 public constant SEAL = 22_432;
     /// @dev Four.meme sends a pool's shares here when a coin graduates. They can never come back.
     address private constant DEAD = 0x000000000000000000000000000000000000dEaD;
 
@@ -58,6 +71,8 @@ contract EncoreBook {
     address[] public encores;
     /// @notice The coin that a tag was used for.
     mapping(bytes32 tag => address) public backs;
+    /// @notice The mask of whoever stands behind a coin.
+    mapping(address token => Mask) public masks;
     /// @notice Who was alive at a roll call: one bit for each line of the page.
     mapping(uint256 page => mapping(uint256 time => uint256)) public living;
     mapping(uint256 page => uint256) public lastCall;
@@ -68,7 +83,8 @@ contract EncoreBook {
     event Began(address indexed token);
     event Entered(address indexed token, uint256 line);
     event RollCalled(uint256 indexed page, uint256 time, uint256 living);
-    event Vouched(address indexed token, uint256 page, uint256 time, uint256 crowd);
+    event Vouched(address indexed token, uint256 page, uint256 time, uint256 crowd, uint64 round);
+    event Unmasked(address indexed token, address indexed behind);
 
     error UnknownCoin();
     error MoneyNotAccepted();
@@ -84,6 +100,9 @@ contract EncoreBook {
     error AlreadyVouched();
     error RecordUsed();
     error BadProof();
+    error BadDate();
+    error BadSeal();
+    error WrongSecret();
 
     constructor(
         IOpenFourCore openFour_,
@@ -166,8 +185,13 @@ contract EncoreBook {
 
     /// @notice Stand behind a coin without saying who does. The coin need not exist yet.
     /// @param time a roll call of the last two days
-    /// @param proof made for this one coin, so it does not matter who sends it, or who copies it
-    function vouch(address token, uint256 page, uint256 time, bytes calldata proof) external {
+    /// @param proof made for this one coin and this one mask, so it does not matter who sends it, or who copies it
+    /// @param round the round of drand that takes the mask off, or zero
+    /// @param seal the maker's secret number, locked until that round, or nothing. Whether it will really open cannot be
+    ///        checked in here, but by everybody else, from this moment on
+    function vouch(address token, uint256 page, uint256 time, bytes calldata proof, uint64 round, bytes calldata seal)
+        external
+    {
         bytes32 tag = keccak256(proof[0:96]);
         // Somebody sent this very proof ahead of its maker. That changes nothing.
         if (backs[tag] == token) return;
@@ -175,13 +199,29 @@ contract EncoreBook {
         Coin storage coin = coins[token];
         if (coin.crowd != 0) revert AlreadyVouched();
         if (block.timestamp > time + 2 * day) revert OldRollCall();
+        if (seal.length != (round == 0 ? 0 : SEAL)) revert BadSeal();
+        if (round != 0 && (timeOf(round) <= block.timestamp || timeOf(round) > block.timestamp + 366 days)) {
+            revert BadDate();
+        }
         bytes memory ring = crowd(page, time);
-        if (!OneOfMany.verify(ring, scope, messageFor(token), proof)) revert BadProof();
+        if (!OneOfMany.verify(ring, scope, messageFor(token, round, seal), proof)) revert BadProof();
 
         backs[tag] = token;
         (coin.page, coin.time, coin.crowd) = (uint32(page), uint40(time), uint16(ring.length / 96));
+        masks[token] = Mask(round, Stored.put(bytes.concat(proof, seal)), address(0));
         encores.push(token);
-        emit Vouched(token, page, time, coin.crowd);
+        emit Vouched(token, page, time, coin.crowd, round);
+    }
+
+    /// @notice Take a mask off, for good. This takes the maker's secret number: they can do it whenever they like, and
+    ///         everybody else once the date has come.
+    /// @param line the coin's line in the book, counted from 0
+    function unmask(uint256 secret, uint256 line) external {
+        (bytes memory key, bytes memory tag) = OneOfMany.keyAndTag(secret, scope);
+        address token = backs[keccak256(tag)];
+        if (token == address(0) || keccak256(key) != keccak256(abi.encodePacked(_keys[line]))) revert WrongSecret();
+        masks[token].behind = roll[line];
+        emit Unmasked(token, roll[line]);
     }
 
     // ── views ──
@@ -227,9 +267,20 @@ contract EncoreBook {
         }
     }
 
-    /// @notice What a proof for this coin is bound to.
-    function messageFor(address token) public view returns (bytes32) {
-        return keccak256(abi.encode(block.chainid, address(this), token));
+    /// @notice What a proof for this coin and this mask is bound to.
+    function messageFor(address token, uint64 round, bytes calldata seal) public view returns (bytes32) {
+        return keccak256(abi.encode(block.chainid, address(this), token, round, keccak256(seal)));
+    }
+
+    /// @notice The proof that somebody stands behind a coin, and right after it the seal, if the mask has a date. With
+    ///         `crowd` this is all it takes to check both again.
+    function papersOf(address token) external view returns (bytes memory) {
+        return Stored.get(masks[token].papers);
+    }
+
+    /// @notice When drand signs this round. A round comes every three seconds.
+    function timeOf(uint64 round) public pure returns (uint256) {
+        return 1_692_803_367 + (uint256(round) - 1) * 3;
     }
 
     /// @notice Lines of the book, for whoever wants to read it.
