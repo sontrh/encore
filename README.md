@@ -22,6 +22,8 @@ Encore is a contract that works for every Four.meme coin there is, and a small [
 
 **[See a rehearsal](https://sontrh.github.io/encore/#/rehearsal)**: the real contracts run in your browser, no wallet needed. You guess who made a new coin, you may try to cheat, and after a minute and a half the masks fall.
 
+**[Watch the film](https://youtu.be/z4-Fu2rYF14)** (2:25).
+
 An entry for the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon), Four.meme track.
 
 ## Contents
