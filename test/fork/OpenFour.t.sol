@@ -3,7 +3,6 @@ pragma solidity ^0.8.24;
 
 import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
-import {Test} from "forge-std/Test.sol";
 import {EncoreBook} from "src/EncoreBook.sol";
 import {EncoreModule} from "src/EncoreModule.sol";
 import {IClassicLauncher, IPairs} from "src/interfaces/IFourMeme.sol";
@@ -11,6 +10,7 @@ import {BLS} from "src/lib/BLS.sol";
 import {IOpenFourCore} from "src/openfour/interfaces/IOpenFourCore.sol";
 import {IOpenFourRegistry} from "src/openfour/interfaces/IOpenFourRegistry.sol";
 import {ModuleEncodeSchema, OpenFourTypes} from "src/openfour/libraries/OpenFourTypes.sol";
+import {LiveChain} from "test/support/LiveChain.sol";
 import {Prover} from "test/support/Prover.sol";
 import {TestDollar} from "test/support/TestDollar.sol";
 
@@ -53,7 +53,7 @@ interface IRouter {
 
 /// The whole story on OpenFour's own contracts on BNB testnet, and on PancakeSwap's. Four.meme's team would add the
 /// module and the preset, and its server would sign for each coin; here the test does both.
-contract OpenFourForkTest is Test {
+contract OpenFourForkTest is LiveChain {
     IRegistryAdmin constant REGISTRY = IRegistryAdmin(0xE5014c0616e528B0ABF7CC120A58032c1FbE7060);
     IPairs constant PANCAKE = IPairs(0x6725F303b657a9451d8BA641348b6761A6CC7a17);
     IRouter constant ROUTER = IRouter(0xD99D1c33F9fC3444f8101754aBC46c52416550D1);
@@ -71,7 +71,7 @@ contract OpenFourForkTest is Test {
     uint256 requests;
 
     function setUp() public {
-        vm.createSelectFork(vm.envOr("BSC_TESTNET_RPC", string("https://bsc-testnet-rpc.publicnode.com")));
+        copy(vm.envOr("BSC_TESTNET_RPC", string("https://bsc-testnet-rpc.publicnode.com")));
         core = ICoreAdmin(REGISTRY.openFourCore());
         usd = new TestDollar();
         address[] memory monies = new address[](1);

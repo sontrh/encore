@@ -2,14 +2,14 @@
 pragma solidity ^0.8.24;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {Test} from "forge-std/Test.sol";
 import {EncoreBook} from "src/EncoreBook.sol";
 import {IClassicLauncher, IPairs} from "src/interfaces/IFourMeme.sol";
 import {IOpenFourCore} from "src/openfour/interfaces/IOpenFourCore.sol";
+import {LiveChain} from "test/support/LiveChain.sol";
 import {Prover} from "test/support/Prover.sol";
 
 /// Real coins of both of Four.meme's launchers, on a copy of BNB Chain. Nothing is sent to the chain.
-contract MainnetForkTest is Test {
+contract MainnetForkTest is LiveChain {
     address constant OPEN_FOUR = 0xebe7b6C1089D9F72aD07f34E36d898e44E5e27f3;
     address constant TOKEN_MANAGER_2 = 0x5c952063c7fc8610FFDB798152D69F0B9550762b;
     IPairs constant PANCAKE = IPairs(0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73);
@@ -23,7 +23,7 @@ contract MainnetForkTest is Test {
     EncoreBook book;
 
     function setUp() public {
-        vm.createSelectFork(vm.envOr("BSC_RPC", string("https://bsc-rpc.publicnode.com")));
+        copy(vm.envOr("BSC_RPC", string("https://bsc-rpc.publicnode.com")));
         address[] memory monies = new address[](1);
         uint256[] memory floors = new uint256[](1);
         (monies[0], floors[0]) = (WBNB, 5 ether);
