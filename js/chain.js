@@ -1,12 +1,13 @@
 // Reading the book, for the site and for the bots. Only views: free nodes do not keep old logs.
 import { createPublicClient, fallback, http, parseAbi } from "viem";
-import { bscTestnet } from "viem/chains";
+import { bsc, bscTestnet } from "viem/chains";
 import { hexToBytes } from "./curve.js";
 import { PAGE } from "./book.js";
 import { papersIn } from "./mask.js";
 import networks from "./networks.json" with { type: "json" };
 
 export { networks };
+export const chains = { 56: bsc, 97: bscTestnet };
 export const ZERO = "0x0000000000000000000000000000000000000000";
 
 export const bookAbi = parseAbi([
@@ -46,9 +47,9 @@ export const tokenAbi = parseAbi([
   "function mint(address, uint256)",
 ]);
 
-export function connect(chainId = 97, url) {
+export function connect(chainId = 97, url, batchSize = 1_024) {
   const transport = url ? http(url) : fallback(networks[chainId].rpc.map((each) => http(each, { timeout: 12_000 })));
-  return createPublicClient({ chain: bscTestnet, transport, batch: { multicall: true }, pollingInterval: 1_000 });
+  return createPublicClient({ chain: chains[chainId], transport, batch: { multicall: { batchSize } }, pollingInterval: 1_000 });
 }
 
 const reader = (client, address, abi) => (functionName, ...args) => client.readContract({ address, abi, functionName, args });
@@ -103,6 +104,17 @@ export async function readCoin(client, book, token) {
     held: held[0], own: held[1], vouch: crowd ? { page: Number(page), time: Number(time), crowd: Number(crowd), round: Number(round), behind: behind === ZERO ? undefined : behind } : undefined,
   };
 }
+
+/** How far the trials of these coins have come: what their pools held on average since each began. */
+export async function readTrials(client, book, tokens) {
+  const read = reader(client, book, bookAbi);
+  return Promise.all(tokens.map(async (token) => {
+    const [[, , seen, , , least, most, line], [held, own]] = await Promise.all([read("coins", token), read("held", token)]);
+    return { token, seen: Number(seen), least, most, line: Number(line), held, own };
+  }));
+}
+/** What the contract asks at the end of a trial. */
+export const passes = ({ held, own, least, most }) => held >= least && own <= most;
 
 /** The crowd at one roll call: which coins were alive, and their keys. */
 export async function readCrowd(client, book, page, time) {

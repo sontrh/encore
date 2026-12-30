@@ -2,17 +2,16 @@
 import fs from "node:fs";
 import { createWalletClient, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { bscTestnet } from "viem/chains";
-import { connect, networks } from "../js/chain.js";
+import { chains, connect, networks } from "../js/chain.js";
 
 export const pause = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 export const log = (...words) => console.log(new Date().toISOString().slice(0, 19), ...words);
 
 /** @param options  { rpc, network }: another node, or another file in the shape of js/networks.json */
-export function start({ rpc, network: file } = {}) {
-  const chainId = 97, network = (file ? JSON.parse(fs.readFileSync(file, "utf8")) : networks)[chainId];
+export function start({ rpc, network: file, chainId = 97 } = {}) {
+  const network = (file ? JSON.parse(fs.readFileSync(file, "utf8")) : networks)[chainId];
   const client = connect(chainId, rpc), transport = http(rpc ?? network.rpc[0], { timeout: 60_000 });
-  if (!process.env.KEY_FILE) throw new Error("KEY_FILE: a file with the private key of a test wallet");
+  if (!process.env.KEY_FILE) throw new Error("KEY_FILE: a file with the private key of the wallet that pays");
   const key = fs.readFileSync(process.env.KEY_FILE, "utf8").trim();
 
   const done = async (hash) => {
@@ -22,7 +21,7 @@ export function start({ rpc, network: file } = {}) {
   };
   /** A wallet that sends one call at a time, after a dry run. Others may be faster, so it takes some more gas along. */
   const as = (account) => {
-    const wallet = createWalletClient({ account, chain: bscTestnet, transport });
+    const wallet = createWalletClient({ account, chain: chains[chainId], transport });
     const call = async (address, abi, functionName, args, value) => {
       const what = { account, address, abi, functionName, args, value }, { request } = await client.simulateContract(what);
       return done(await wallet.writeContract({ ...request, gas: await client.estimateContractGas(what) * 13n / 10n }));

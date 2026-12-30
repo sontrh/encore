@@ -32,7 +32,8 @@ nav { display: flex; gap: 4px 22px; margin-left: auto; flex-wrap: wrap; }
 nav a { color: var(--cream); text-decoration: none; padding: 4px 0; font-weight: 500; }
 nav a:hover, nav a[aria-current] { color: var(--glow); box-shadow: 0 2px 0 var(--gold); }
 main { padding: 44px 0 20px; }
-main > section, #coin-page section { margin: 0 0 56px; }
+main > section, #coin-page section, #live-page section { margin: 0 0 56px; }
+#live-page h2:not(:first-child) { margin-top: 44px; } #live-page .posters + button { margin-top: 20px; }
 footer { padding: 6px 0 44px; color: var(--dim); font-size: .95rem; }
 .lead { font-size: 1.3rem; line-height: 1.45; max-width: 56ch; }
 .small { font-size: .95rem; color: var(--dim); }

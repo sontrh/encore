@@ -24,6 +24,7 @@ async function route() {
     if (view === "rehearsal") leave = (await import("./rehearsal.js")).startRehearsal($("#play"));
     if (view === "coin") await (await import("./coin.js")).coinPage($("#coin-page"), argument);
     if (view === "book") await (await import("./book.js")).bookPage($("#book-page"));
+    if (view === "live") await (await import("./live.js")).livePage($("#live-page"));
     if (view === "makers") await (await import("./makers.js")).makersPage($("#makers-page"));
   } catch (error) {
     if (!renewed(error)) toast(reason(error));
