@@ -192,6 +192,8 @@ With a hundred coins of a hundred wallets to hide among, the new coin takes 7.0 
 
 A hundred is what fits: nodes work on one question for 50 million gas, and a hundred makers who enter take 31 million.
 
+Up or down, on every coin, is its price now against its average since the trial began, both from its own pool. The logos are the coins' own, as Four.meme showed them on 31 December 2026. They come with the page in one picture, so opening it asks nobody but a node. Ten are missing: one is gone, and nine we did not want to show.
+
 ## Try it
 
 - **[Be a maker for a minute](https://sontrh.github.io/encore/#/try)**: real coins, and answers from the contracts on BNB Chain, as told [above](#asking-bnb-chain-about-the-day-after). If you made a coin that is on trial, your wallet's address finds it.
@@ -217,7 +219,7 @@ forge test --match-path "test/fork/*"      # against the real Four.meme, on copi
 ```
 
 - **The contracts**, 73 tests: the trial, the roll, the proof, the mask and the module. Proofs come from the page's code and from a second prover written in Solidity. Some of the tests draw random numbers: honest proofs, proofs with one byte changed, and pools traded at random, whose averages are worked out a second way.
-- **The JavaScript**, 18 tests: nodes that hang, records, proofs, who gets into the crowd, and the seal of a mask, with one that will not open and one with the wrong secret inside.
+- **The JavaScript**, 19 tests: nodes that hang, prices, records, proofs, who gets into the crowd, and the seal of a mask, with one that will not open and one with the wrong secret inside.
 - **On copies of BNB Testnet and BNB Chain**, 6 tests: the whole story on Four.meme's real OpenFour with PancakeSwap's real pools, the cost of a fake record, and real coins of both launchers, living and dead.
 - **End to end**, with a real browser: `npm run e2e` plays the rehearsal, looks at the trials on BNB Chain, makes a coin among real ones there and tries five ways to cheat, and then plays the whole site on a copy of BNB Testnet, with the same scripts that deploy the real thing. In the rehearsal and on the copy it waits until a mask falls. The wallet in it treats the page as MetaMask does, and its owner says no half way, closes the page, and picks the wrong account.
 - **Do the tests notice?** The contracts were broken on purpose in 75 ways, one at a time: a missing equation in the proof, a record used twice, an average taken the wrong way round. The tests caught every one.
@@ -312,4 +314,4 @@ The first encore there, made on the same day through the site, in a real browser
 
 ## License
 
-[MIT](LICENSE). The files in `src/openfour/` are from Four.meme's [openfour-docs](https://github.com/four-meme-community/openfour-docs) (MIT, unchanged). [OpenZeppelin Contracts](https://github.com/OpenZeppelin/openzeppelin-contracts), [viem](https://viem.sh), [noble](https://paulmillr.com/noble/) and [forge-std](https://github.com/foundry-rs/forge-std) are MIT, and the EVM in the page is [EthereumJS](https://github.com/ethereumjs/ethereumjs-monorepo) (MPL-2.0). The fonts in `web/fonts/` are under the [SIL Open Font License](web/fonts/OFL.txt).
+[MIT](LICENSE). The files in `src/openfour/` are from Four.meme's [openfour-docs](https://github.com/four-meme-community/openfour-docs) (MIT, unchanged). [OpenZeppelin Contracts](https://github.com/OpenZeppelin/openzeppelin-contracts), [viem](https://viem.sh), [noble](https://paulmillr.com/noble/) and [forge-std](https://github.com/foundry-rs/forge-std) are MIT, and the EVM in the page is [EthereumJS](https://github.com/ethereumjs/ethereumjs-monorepo) (MPL-2.0). The fonts in `web/fonts/` are under the [SIL Open Font License](web/fonts/OFL.txt). The logos in `web/coins.webp` belong to the makers of the coins.

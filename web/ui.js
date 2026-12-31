@@ -78,10 +78,19 @@ export function helper(file, on = {}) {
 }
 
 /** A coin's bill on the wall: its name, its maker, a bulb that says whether it lives, and how full its pool is. */
-export function poster({ symbol, maker, token, mine }, { level, lit } = {}) {
+export function poster({ symbol, maker, token, mine, face, move }, { level, lit } = {}) {
   return el(`li.poster${mine ? ".mine" : ""}${lit ? ".lit" : ""}`, { "data-token": token, title: `${symbol}\n${token}\nmade by ${maker}` },
-    el("span.bulb"), el("b", symbol), el("code", short(maker)),
+    face === undefined ? el("span.bulb") : el("span.crest", logo(face), change(move)), el("b", symbol), el("code", short(maker)),
     level !== undefined && el("span.pool", el("i", { style: { "--level": level } })));
+}
+
+const ACROSS = 21; // logos in a row of coins.webp, in the order of js/on-trial.json
+export const logo = (face) => el("span.face", { style: { "--x": face % ACROSS, "--y": Math.floor(face / ACROSS) } });
+/** Up or down, against the average since the trial began. */
+function change(move) {
+  if (move === undefined) return null;
+  const parts = Math.abs(move * 100), text = `${parts.toFixed(parts < 9.95 ? 1 : 0)}%`, still = text === "0.0%";
+  return el(`span.move${still ? "" : move > 0 ? ".up" : ".down"}`, { title: "its price now, against its average since the trial began" }, still ? text : `${move > 0 ? "▲" : "▼"} ${text}`);
 }
 
 /** What the contracts' refusals mean. */

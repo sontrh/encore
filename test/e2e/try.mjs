@@ -15,6 +15,9 @@ await page.getByRole("link", { name: "Be a maker for a minute" }).click();
 const pick = page.getByRole("button", { name: "Pick one for me" });
 await pick.waitFor();
 assert.equal(await page.locator(".crowd .poster").count(), 100);
+assert.equal(await page.locator(".crowd .face").count(), 100);
+assert.ok(await page.locator(".crowd .move.up").count() + await page.locator(".crowd .move.down").count() > 0, "nothing moved?");
+assert.ok(await page.evaluate(() => new Promise((resolve) => { const all = new Image(); all.onload = () => resolve(all.width / all.height === 21 / 20); all.onerror = () => resolve(false); all.src = "coins.webp"; })), "the picture with the logos");
 await page.waitForTimeout(1800); // the curtain
 await shot("try-1");
 

@@ -124,6 +124,14 @@ tbody tr { border-top: 1px solid var(--line); }
 .poster.target { outline: 4px solid var(--velvet); } .poster.chosen { outline: 4px solid var(--velvet); }
 .until { font-size: .9rem; } .poster.fallen .until { font-weight: 700; color: var(--velvet); } .poster.fallen { animation: turn .7s; } .poster.behind { outline: 4px solid var(--glow); }
 @keyframes turn { 40% { transform: rotateY(90deg); } }
+/* The logos of the coins on trial are one picture, 21 in a row. A lit bulb is a ring of light around the logo. */
+.face { --size: 30px; width: var(--size); height: var(--size); border-radius: 50%; flex: none; display: inline-block; background: #d9c9a4 url(coins.webp) calc(var(--x) * -1 * var(--size)) calc(var(--y) * -1 * var(--size)) / calc(21 * var(--size)) auto; }
+.lit .face { box-shadow: 0 0 0 2px #e0a02c, 0 0 10px 3px #ffcf6a88; }
+.crest { display: flex; align-items: center; justify-content: center; gap: 7px; margin-bottom: 5px; max-width: 100%; }
+.move { font: 600 .74rem Jost, sans-serif; white-space: nowrap; color: var(--soft); } .move.up { color: #1d6a35; } .move.down { color: var(--velvet); }
+.who { display: flex; align-items: center; gap: 14px; margin-bottom: 1em; } .who .face { --size: 46px; box-shadow: 0 0 0 2px #e0a02c; } .who > :last-child { margin: 0; }
+#try .tonight .bulb { display: none; } #try .tonight .poster > img { width: 46px; margin-bottom: 4px; }
+#try .stage .small { color: var(--dim); position: relative; z-index: 1; margin: 14px 0 0; max-width: none; }
 /* A hundred coins at once, small enough to see them all. */
 .stage .crowd { grid-template-columns: repeat(10, 1fr) !important; gap: 7px; position: relative; z-index: 1; } .crowd .poster { padding: 7px 5px 6px; } .crowd .poster b { font-size: .86rem; white-space: nowrap; } .crowd .poster code { font-size: .62rem; } .crowd .poster .bulb { width: 8px; height: 8px; }
 #try .tonight { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
@@ -158,7 +166,7 @@ tbody tr { border-top: 1px solid var(--line); }
   .top { flex-wrap: wrap; gap: 0 18px; } nav { order: 3; width: 100%; margin-left: 0; } #wallet { margin-left: auto; }
   .paper { padding: 26px 24px; } .stage, .backstage { padding-inline: 18px; }
   .posters, .stage .posters { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)) !important; gap: 9px; }
-  .stage .crowd { grid-template-columns: repeat(4, 1fr) !important; gap: 6px; max-height: 46vh; overflow-y: auto; padding: 4px; }
+  .stage .crowd { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px; max-height: 46vh; overflow-y: auto; padding: 4px; }
   table, tbody, tr, th, td { display: block; } thead { display: none; } td { padding: 0 0 8px; }
   td:last-child::before { content: "Cannot tell: "; color: var(--soft); } td:nth-child(2)::before { content: "Sees: "; color: var(--soft); }
 }

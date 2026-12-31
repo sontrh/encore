@@ -7,7 +7,7 @@
 import { concatHex, decodeErrorResult, decodeFunctionResult, encodeAbiParameters, encodeFunctionData, getContractAddress, keccak256, parseEther, toHex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { MIN_CROWD, vouchFor } from "./book.js";
-import { bookAbi, networks, passes, readTrials } from "./chain.js";
+import { bookAbi, networks, passes, readMoves, readTrials } from "./chain.js";
 import { bytesToHex, hexToBytes } from "./curve.js";
 import { roundAt, timeOf } from "./drand.js";
 import { maskUntil, willFall } from "./mask.js";
@@ -55,7 +55,7 @@ export async function lookAhead(client, list, { mine, size } = {}) {
     read(registry, registryAbi, "owner"), read(registry, registryAbi, "getPreset", BigInt(standard)),
     read(registry, registryAbi, "getPresetTokenImpl", BigInt(standard)), read(registry, registryAbi, "createDeployer"),
   ]);
-  const trials = seen.map((each, i) => ({ ...list[i], ...each })).filter(({ line }) => !line), dead = trials.find((coin) => !passes(coin));
+  const trials = seen.map((each, i) => ({ ...list[i], ...each, face: i })).filter(({ line }) => !line), dead = trials.find((coin) => !passes(coin));
   const cast = shuffled(castFrom(trials, mine, size)).map((coin) => ({ ...coin, record: randomRecord({ chainId: CHAIN, book, coin: coin.token }) }));
   const enterAt = Math.max(...cast.map(({ seen }) => seen + Number(trial)), Number(timestamp)) + HOUR, rollAt = enterAt + 24 * HOUR;
 
@@ -93,12 +93,15 @@ export async function lookAhead(client, list, { mine, size } = {}) {
     return { from: maker, to: core, data: encodeFunctionData({ abi: coreAbi, functionName: "createToken", args }) };
   }
 
-  const opening = await ask(await creation(anybody, serial++, "NOBODY"), toBook(anybody, "living", [0n, BigInt(rollAt)]), toBook(anybody, "crowd", [0n, BigInt(rollAt)]));
+  const [opening, moves] = await Promise.all([
+    ask(await creation(anybody, serial++, "NOBODY"), toBook(anybody, "living", [0n, BigInt(rollAt)]), toBook(anybody, "crowd", [0n, BigInt(rollAt)])),
+    readMoves(client, cast).catch(() => []), // nice to have
+  ]);
   opening.prelude.forEach(answer);
   const living = BigInt(answer(opening.answers[1]).data), ring = hexToBytes(decodeFunctionResult({ abi: bookAbi, functionName: "crowd", data: opening.answers[2].returnData }).slice(2));
   const keys = Array.from({ length: ring.length / 96 }, (_, i) => ring.slice(96 * i, 96 * i + 96));
   const all = { chainId: CHAIN, book, keys, living: (1n << BigInt(keys.length)) - 1n };
-  const coins = cast.map(({ symbol, token, maker, record }) => ({ symbol, token, maker, yours: maker.toLowerCase() === mine?.toLowerCase(), alive: keys.some((key) => hex(key) === hex(record.key)) }));
+  const coins = cast.map(({ symbol, token, maker, face, record }, i) => ({ symbol, token, maker, face, move: moves[i], yours: maker.toLowerCase() === mine?.toLowerCase(), alive: keys.some((key) => hex(key) === hex(record.key)) }));
   if (keys.length < MIN_CROWD) throw new Error("CrowdTooSmall");
 
   let mineNow; // the encore that was made: { requestId, maker, token, proof, record, symbol }

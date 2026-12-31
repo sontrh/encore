@@ -1,6 +1,6 @@
 // The coins of today, on BNB Chain: what the book has seen of them since their trials began. Needs no wallet.
 import { formatEther, getAddress, isAddress } from "viem";
-import { connect, networks, passes, readCoin, readNames, readTrials } from "../js/chain.js";
+import { connect, networks, passes, readCoin, readMoves, readNames, readTrials } from "../js/chain.js";
 import list from "../js/on-trial.json" with { type: "json" };
 import { busy, button, clock, date, el, plural, poster, short, show } from "./ui.js";
 
@@ -21,7 +21,8 @@ export async function livePage(root) {
   } }, el("label.wide", "The address of a Four.meme coin on BNB Chain", input), el("button", "Look")), answer));
 
   const [trials, { timestamp }] = await Promise.all([readTrials(client, book, list.map(({ token }) => token)), client.getBlock()]);
-  const coins = trials.map((trial, i) => ({ ...list[i], ...trial })).sort((a, b) => Number(b.held * 1000n / b.least - a.held * 1000n / a.least));
+  const moves = await readMoves(client, trials).catch(() => []);
+  const coins = trials.map((trial, i) => ({ ...list[i], ...trial, face: i, move: moves[i] })).sort((a, b) => Number(b.held * 1000n / b.least - a.held * 1000n / a.least));
   const now = Number(timestamp), began = Math.min(...coins.map(({ seen }) => seen)), entered = coins.filter(({ line }) => line).length, good = coins.filter(passes), bad = coins.filter((coin) => !passes(coin));
   const sum = (symbol) => coins.filter(({ money }) => monies[money].symbol === symbol).reduce((total, { held }) => total + held, 0n);
   const bill = (coin) => {
@@ -40,7 +41,7 @@ export async function livePage(root) {
     ["In their burned pools, on average", `${number(sum("BNB"))} BNB and $${number(sum("USDT") + sum("USD1"))}`],
   ].map(([term, text]) => el("div", el("dt", term), el("dd", text)))),
   el("p", `The first of these trials began on ${date(began)}. Anybody can start one, and we started all of these. The makers have nothing to do with us. When the 30 days are over, the wallet that made a coin can enter it in the book. ${entered ? `So far ${plural(entered, "has", "have")} done so.` : "None has so far."} The first encore on BNB Chain needs sixteen living coins in there.`),
-  el("p.small", "Every number here comes from ", link(book, "the contract"), ", which works it out from PancakeSwap's own price sums. The bar under a coin is a third full at the least that the book asks for. None of this is advice to buy anything."),
+  el("p.small", "Every number here comes from ", link(book, "the contract"), ", which works it out from PancakeSwap's own price sums. The bar under a coin is a third full at the least that the book asks for. Up or down is the price now, against its average since the trial began. None of this is advice to buy anything."),
   el("h2", "Would pass today"), posters(good), bad.length > 0 && [el("h2", "Would not"), posters(bad)]);
 }
 

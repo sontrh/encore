@@ -128,8 +128,17 @@ export async function readCoin(client, book, token) {
 export async function readTrials(client, book, tokens) {
   const read = reader(client, book, bookAbi);
   return Promise.all(tokens.map(async (token) => {
-    const [[, , seen, , , least, most, line], [held, own]] = await Promise.all([read("coins", token), read("held", token)]);
-    return { token, seen: Number(seen), least, most, line: Number(line), held, own };
+    const [[, pair, seen, first, , least, most, line], [held, own]] = await Promise.all([read("coins", token), read("held", token)]);
+    return { token, pair, first, seen: Number(seen), least, most, line: Number(line), held, own };
+  }));
+}
+
+const pairAbi = parseAbi(["function getReserves() view returns (uint112, uint112, uint32)"]);
+/** Each coin's price now, against its average since the trial began: 0.1 is 10% up. Both come from the coin's own pool. */
+export async function readMoves(client, trials) {
+  return Promise.all(trials.map(async ({ pair, first, held, own }) => {
+    const [a, b] = await client.readContract({ address: pair, abi: pairAbi, functionName: "getReserves" }), [coins, money] = first ? [a, b] : [b, a];
+    return coins && held ? (Number(money) / Number(coins)) / (Number(held) / Number(own)) - 1 : undefined;
   }));
 }
 /** What the contract asks at the end of a trial. */

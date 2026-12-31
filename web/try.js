@@ -2,7 +2,7 @@
 // first trials are over. The work happens in js/ahead.js.
 import { networks } from "../js/chain.js";
 import list from "../js/on-trial.json" with { type: "json" };
-import { busy, button, copy, date, el, helper, plural, poster, reason, short, show, toast } from "./ui.js";
+import { busy, button, copy, el, helper, logo, plural, poster, reason, short, show, toast } from "./ui.js";
 
 const { explorer, book, core, rpc } = networks[56], MONTH = 30;
 const link = (address, text) => el("a", { href: `${explorer}/address/${address}`, target: "_blank", rel: "noreferrer" }, text);
@@ -11,7 +11,8 @@ const day = (time) => new Date(time * 1000).toLocaleDateString("en-GB", { day: "
 export function startTrying(root) {
   const { ask, stop } = helper("try-worker.js");
   const sign = el("p.sign", { "aria-live": "polite" }), wall = el("ul.posters.crowd"), tonight = el("ul.posters.tonight");
-  const stage = el("section.stage.closed", el("h2", "On stage ", el("small", "what everyone sees")), sign, tonight, wall), backstage = el("section.backstage"), extra = el(".after");
+  const stage = el("section.stage.closed", el("h2", "On stage ", el("small", "what everyone sees")), sign, tonight, wall,
+    el("p.small", "Up or down: the price now, against its average since the coin's trial began, from its own pool on PancakeSwap. None of this is advice to buy anything.")), backstage = el("section.backstage"), extra = el(".after");
   show(root, stage, backstage, extra);
   const whisper = (...children) => show(backstage, el("h2", "Backstage ", el("small", "only you know")), ...children);
 
@@ -63,10 +64,10 @@ export function startTrying(root) {
     if (!picking || !coins[i]?.alive) return;
     me = i;
     [...wall.children].forEach((node, k) => node.classList.toggle("chosen", k === i));
-    const { symbol, maker } = coins[i], input = el("input", { value: "VELVET", maxLength: 9, size: 10, autocomplete: "off", spellcheck: false });
+    const { symbol, maker, face } = coins[i], input = el("input", { value: "VELVET", maxLength: 9, size: 10, autocomplete: "off", spellcheck: false });
     const mask = el("select", el("option", { value: MONTH }, "falls after 30 days"), el("option", { value: 0 }, "stays on"));
     const go = button("Make it from a new wallet", () => encore(input.value.trim().toUpperCase() || "VELVET", Number(mask.value)));
-    whisper(el("p", "You are the maker of ", el("b", symbol), ". Everybody can look up the wallet that made it, ", link(maker, short(maker)), ", and bots watch it."),
+    whisper(el(".who", logo(face), el("p", "You are the maker of ", el("b", symbol), ". Everybody can look up the wallet that made it, ", link(maker, short(maker)), ", and bots watch it.")),
       el("p", "So make your next coin from a wallet that nobody has ever seen, and prove that a maker with a record stands behind it. If you like, set a date for your mask to fall: buyers want somebody to blame, and the bots only care about the first days."),
       el("form.line", { onsubmit: (event) => { event.preventDefault(); go.click(); } }, el("label", "Name the new coin", input), el("label", "Your mask", mask), go));
     if (backstage.getBoundingClientRect().top > innerHeight) backstage.scrollIntoView({ block: "end" });
@@ -86,6 +87,7 @@ export function startTrying(root) {
     // From here on the stage shows what everybody sees, and that is no longer who you are.
     [...wall.children].forEach((node) => { node.classList.remove("chosen", "open"); node.removeAttribute("role"); node.removeAttribute("tabindex"); });
     const bill = poster(made, { lit: true });
+    bill.prepend(el("img", { src: "mask.svg", alt: "" }));
     bill.append(el("span.ribbon", `Encore: 1 of ${made.crowd}`), el("span.until", made.falls ? `Mask falls on ${day(made.falls)}` : "Mask stays on"));
     if (made.falls) {
       const check = el("button.link", { type: "button", onclick: async () => {
@@ -143,7 +145,7 @@ export function startTrying(root) {
   ].map(([title, points]) => el(".paper", el("h2", title), el("ul", points.map((point) => el("li", point))))));
 
   const itself = () => el("section", el("h2", "Ask a node yourself"),
-    el("p", "Everything on this page is one call, ", el("code", "eth_simulateV1"), ". Nothing in it is signed, and nothing of it stays on the chain. You can send the last one to any node of BNB Chain and read the answer."),
+    el("p", "Every answer on this page is one call, ", el("code", "eth_simulateV1"), ". Nothing in it is signed, and nothing of it stays on the chain. You can send the last one to any node of BNB Chain and read the answer."),
     el("p.buttons", button("Copy the question, for a terminal", async () => { await copy(`curl -s ${rpc[0]} -H 'content-type: application/json' -d @- <<'END'\n${await ask("question")}\nEND\n`); toast("Copied. It is long: it has a hundred makers in it."); }, "button.quiet"),
       el("a.button.quiet", { href: "#/rehearsal" }, "Wait for a mask to fall, in the rehearsal")));
 
