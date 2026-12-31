@@ -17,11 +17,12 @@
 <header class="top">
   <a class="brand" href="#/"><img src="logo.svg" alt="" width="40" height="40">Encore</a>
   <nav>
+    <a href="#/try">Try it</a>
     <a href="#/rehearsal">Rehearsal</a>
+    <a href="#/live">Trials</a>
     <a href="#/coin">Check a coin</a>
     <a href="#/book">The book</a>
     <a href="#/makers">For makers</a>
-    <a href="#/live">On BNB Chain</a>
     <a href="https://github.com/sontrh/encore">Code</a>
   </nav>
   <button id="wallet" class="quiet" type="button">Connect wallet</button>
@@ -32,11 +33,11 @@
     <div>
       <h1>Your record, without your name.</h1>
       <p class="lead">Made a Four.meme coin that lived? Launch the next one from a new wallet, and prove that a maker with a record stands behind it. Which maker stays secret, until the day you chose.</p>
-      <p class="buttons"><a class="button" href="#/rehearsal">See a rehearsal</a> <a class="button quiet" href="#/coin">Check a coin</a></p>
-      <p class="small">The rehearsal runs the real contracts in this page. It needs no wallet and no money.</p>
+      <p class="buttons"><a class="button" href="#/try">Be a maker for a minute</a> <a class="button quiet" href="#/rehearsal">See the whole story</a></p>
+      <p class="small">With real coins, and the contracts on BNB Chain answer. It needs no wallet and no money.</p>
     </div>
     <div class="marquee" aria-hidden="true">
-      <div class="board"><span>Tonight</span><b>A new coin</b><span>by one of 17 makers whose coin lived</span><img src="mask.svg" alt=""></div>
+      <div class="board"><span>Tonight</span><b>A new coin</b><span>by one of 100 makers whose coin lived</span><img src="mask.svg" alt=""></div>
     </div>
   </section>
 
@@ -99,6 +100,12 @@
   </section>
 </main>
 
+<main id="try" data-view hidden>
+  <h1>Be a maker for a minute</h1>
+  <p class="lead">Take the place of somebody whose coin lived, and make a new one from a wallet that nobody knows. The coins are real, and the contracts on BNB Chain answer. No wallet, no money, and nothing is sent.</p>
+  <div id="try-page"></div>
+</main>
+
 <main id="rehearsal" data-view hidden>
   <h1>Rehearsal</h1>
   <p class="lead">You and twenty made-up makers, from the first coin to the day the masks fall. The contracts are the real ones and run in this page. Four.meme and PancakeSwap are stand-ins.</p>
@@ -124,8 +131,8 @@
 </main>
 
 <main id="live" data-view hidden>
-  <h1>On BNB Chain</h1>
-  <p class="lead">Real coins of Four.meme, on trial for 30 days. A lit bulb means that a coin would pass if its trial ended now.</p>
+  <h1>The trials</h1>
+  <p class="lead">Real coins of Four.meme on BNB Chain, on trial for 30 days. A lit bulb means that a coin would pass if its trial ended now.</p>
   <div id="live-page"></div>
 </main>
 

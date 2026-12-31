@@ -9,7 +9,7 @@ const text = async (selector) => (await page.locator(selector).textContent()).re
 
 await page.goto(url);
 await shot("home");
-await page.getByRole("link", { name: "See a rehearsal" }).click();
+await page.getByRole("link", { name: "See the whole story" }).click();
 await shot("closed");
 await page.getByLabel("Name it").fill("moonpie");
 await press("Open the curtain");

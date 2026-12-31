@@ -58,11 +58,12 @@ export const encodeParams = ({ page, time, proof }) => encodeAbiParameters(
   [{ page: BigInt(page), time: BigInt(time), proof }]);
 
 /** The arguments for createToken, and the signature that goes with them. */
-export async function signCreation({ chainId, signerKey = TEST_SIGNER, maker, presetId, requestId, until, name, symbol, raise, money, params = "0x" }) {
+export async function signCreation({ chainId, signerKey = TEST_SIGNER, maker, presetId, requestId, until, name, symbol, raise, money, params = "0x",
+  supply = parseEther("10000000000"), sale = parseEther("8000000000") }) {
   const args = encodeAbiParameters(ARGS, [{
     requestId, presetId, validTimestamp: BigInt(until), createFee: 0n, presaleQuote: 0n, antiSniperEnabled: false, partner: ZERO,
     initParams: {
-      name, symbol, tokenUri: "", maxSupply: parseEther("10000000000"), saleAmount: parseEther("8000000000"), raiseAmount: raise,
+      name, symbol, tokenUri: "", maxSupply: supply, saleAmount: sale, raiseAmount: raise,
       quoteAsset: money, tokenSalt: `0x${"00".repeat(32)}`, tokenParams: "0x", vaultParams: "0x", curveParams: "0x", tradeParams: "0x",
       migrateParams: "0x", customDataParams: params,
     },

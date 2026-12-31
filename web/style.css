@@ -94,7 +94,7 @@ tbody tr { border-top: 1px solid var(--line); }
 .program li { counter-increment: act; color: var(--dim); }
 .program li::before { content: counter(act, upper-roman) ". "; font-family: Limelight, serif; }
 .program .now { color: var(--glow); box-shadow: 0 2px 0 var(--gold); }
-.stage { position: relative; overflow: hidden; min-height: 400px; padding: 40px 34px 30px; margin-bottom: 0 !important; border-radius: 6px 6px 0 0;
+.stage { position: relative; overflow: hidden; overflow: clip; min-height: 400px; padding: 40px 34px 30px; margin-bottom: 0 !important; border-radius: 6px 6px 0 0;
   background: radial-gradient(620px 420px at 50% 34%, #6d4a2f, #0000), linear-gradient(#2f1d18 74%, #6a4327 74% 74.6%, #4d2f1b 75%); }
 .stage::before, .stage::after { content: ""; position: absolute; top: 0; bottom: 0; width: 51%; z-index: 2; transition: transform 1.6s cubic-bezier(.6, 0, .2, 1); pointer-events: none;
   background: repeating-linear-gradient(90deg, #0006 0 6px, #0000 22px, #ffffff14 34px, #0000 44px, #0006 56px), var(--velvet); }
@@ -124,6 +124,12 @@ tbody tr { border-top: 1px solid var(--line); }
 .poster.target { outline: 4px solid var(--velvet); } .poster.chosen { outline: 4px solid var(--velvet); }
 .until { font-size: .9rem; } .poster.fallen .until { font-weight: 700; color: var(--velvet); } .poster.fallen { animation: turn .7s; } .poster.behind { outline: 4px solid var(--glow); }
 @keyframes turn { 40% { transform: rotateY(90deg); } }
+/* A hundred coins at once, small enough to see them all. */
+.stage .crowd { grid-template-columns: repeat(10, 1fr) !important; gap: 7px; position: relative; z-index: 1; } .crowd .poster { padding: 7px 5px 6px; } .crowd .poster b { font-size: .86rem; white-space: nowrap; } .crowd .poster code { font-size: .62rem; } .crowd .poster .bulb { width: 8px; height: 8px; }
+#try .tonight { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.crowd .chosen { background: linear-gradient(#ffe3a0, #eebb58); outline-color: var(--glow); } .crowd + .tonight, .tonight + .crowd { margin-top: 20px; }
+.after { display: grid; gap: 24px; } .after:not(:empty) { margin-bottom: 40px; } .after > section:last-child { margin-top: 20px; } .facts small { font-weight: 400; opacity: .75; }
+.own { margin-top: 26px; padding-top: 18px; border-top: 1px solid #ffffff1f; } .backstage .facts { margin-top: 18px; }
 .tonight { margin-top: 20px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .tonight:empty { display: none; }
 .cue { grid-column: 1 / -1; font: 1.2rem Limelight, serif; color: var(--glow); text-shadow: 0 1px 4px #000; }
@@ -152,6 +158,7 @@ tbody tr { border-top: 1px solid var(--line); }
   .top { flex-wrap: wrap; gap: 0 18px; } nav { order: 3; width: 100%; margin-left: 0; } #wallet { margin-left: auto; }
   .paper { padding: 26px 24px; } .stage, .backstage { padding-inline: 18px; }
   .posters, .stage .posters { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)) !important; gap: 9px; }
+  .stage .crowd { grid-template-columns: repeat(4, 1fr) !important; gap: 6px; max-height: 46vh; overflow-y: auto; padding: 4px; }
   table, tbody, tr, th, td { display: block; } thead { display: none; } td { padding: 0 0 8px; }
   td:last-child::before { content: "Cannot tell: "; color: var(--soft); } td:nth-child(2)::before { content: "Sees: "; color: var(--soft); }
 }

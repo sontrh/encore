@@ -1,5 +1,5 @@
 // Reading the book, for the site and for the bots. Only views: free nodes do not keep old logs.
-import { createPublicClient, fallback, http, parseAbi } from "viem";
+import { createPublicClient, custom, fallback, http, parseAbi } from "viem";
 import { bsc, bscTestnet } from "viem/chains";
 import { hexToBytes } from "./curve.js";
 import { PAGE } from "./book.js";
@@ -22,6 +22,7 @@ export const bookAbi = parseAbi([
   "function masks(address token) view returns (uint64 round, address papers, address behind)",
   "function papersOf(address token) view returns (bytes)",
   "function living(uint256 page, uint256 time) view returns (uint256)",
+  "function crowd(uint256 page, uint256 time) view returns (bytes ring)",
   "function lastCall(uint256 page) view returns (uint256)",
   "function facts(address token) view returns (address maker, address money)",
   "function held(address token) view returns (uint256 money, uint256 own)",
@@ -47,8 +48,26 @@ export const tokenAbi = parseAbi([
   "function mint(address, uint256)",
 ]);
 
+/** Free nodes hang now and then. One that is silent for a while gets company, and whoever answers first is heard. */
+export const soonest = (nodes, patience = 2_500) => (options) => {
+  const all = nodes.map((node) => node({ ...options, retryCount: 0 }));
+  const request = (question) => new Promise((resolve, reject) => {
+    let asked = 0, failed = 0, answered = false, timer;
+    const next = () => {
+      clearTimeout(timer);
+      if (answered || asked === all.length) return;
+      timer = setTimeout(next, patience);
+      all[asked++].request(question).then((answer) => { answered = true; clearTimeout(timer); resolve(answer); }, (error) => (++failed === all.length ? reject(error) : next()));
+    };
+    next();
+  });
+  return custom({ request }, { retryCount: 0 })(options);
+};
+
 export function connect(chainId = 97, url, batchSize = 1_024) {
-  const transport = url ? http(url) : fallback(networks[chainId].rpc.map((each) => http(each, { timeout: 12_000 })));
+  const nodes = networks[chainId].rpc.map((each) => http(each, { timeout: 12_000 }));
+  // On BNB Chain we only read. Where we also write, one node at a time: another one may be a block behind.
+  const transport = url ? http(url) : chainId === 56 ? soonest(nodes) : fallback(nodes);
   return createPublicClient({ chain: chains[chainId], transport, batch: { multicall: { batchSize } }, pollingInterval: 1_000 });
 }
 

@@ -20,6 +20,8 @@ You can also set a date for your mask to fall. On that day everybody learns whic
 
 Encore is a contract that works for every Four.meme coin there is, and a small [OpenFour](https://github.com/four-meme-community/openfour-docs) module for coins that cannot be made without such a proof.
 
+**[Be a maker for a minute](https://sontrh.github.io/encore/#/try)**: pick one of a hundred real coins and make a new one from a wallet that nobody knows. Four.meme's own launcher on BNB Chain answers, and refuses you when you cheat. No wallet, no money, and nothing is sent: the page [asks a question](#asking-bnb-chain-about-the-day-after).
+
 **[Watch the trials on BNB Chain](https://sontrh.github.io/encore/#/live)**: since 30 December 2026 the book has 419 real coins of Four.meme on trial, made by 310 wallets. The page shows what the contract has seen of each.
 
 **[See a rehearsal](https://sontrh.github.io/encore/#/rehearsal)**: the real contracts run in your browser, no wallet needed. You guess who made a new coin, you may try to cheat, and after a minute and a half the masks fall.
@@ -27,6 +29,16 @@ Encore is a contract that works for every Four.meme coin there is, and a small [
 **[Watch the film](https://youtu.be/z4-Fu2rYF14)** (2:25).
 
 An entry for the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB-Privacy-Hackathon), Four.meme track.
+
+### Where to look
+
+| Judged on | Weight | Where |
+|---|---|---|
+| Privacy and threat model | 30% | [Who can see what](#who-can-see-what), [the mask](#the-mask-and-the-day-it-falls), [the proof](#the-proof), [limits, and how it could be misused](#limits-and-how-it-could-be-misused) |
+| Ecosystem fit | 25% | [The problem](#the-problem), counted on the whole chain; [Encore in Four.meme's launcher](#adding-it-to-openfour); [419 real coins on trial](https://sontrh.github.io/encore/#/live) |
+| Innovation | 20% | [What is new](#what-is-new), next to the entries that come closest |
+| Execution, tests and security reasoning | 15% | [Tests](#tests), [deployment](#deployment) |
+| User experience | 10% | [Be a maker for a minute](https://sontrh.github.io/encore/#/try) and [the rehearsal](https://sontrh.github.io/encore/#/rehearsal), both without a wallet |
 
 ## Contents
 
@@ -37,6 +49,7 @@ An entry for the [BNB Privacy Hackathon](https://www.hackquest.io/hackathons/BNB
 - [The mask, and the day it falls](#the-mask-and-the-day-it-falls)
 - [The proof](#the-proof)
 - [Adding it to OpenFour](#adding-it-to-openfour)
+- [Asking BNB Chain about the day after](#asking-bnb-chain-about-the-day-after)
 - [Try it](#try-it)
 - [Tests](#tests)
 - [Limits, and how it could be misused](#limits-and-how-it-could-be-misused)
@@ -161,10 +174,29 @@ A coin's address follows from its creation arguments, so the maker knows it befo
 
 **Risks for a reviewer.** `init` costs up to 2.8 million gas for a full page. The module calls one outside contract, the book, which is fixed at deployment. The book reads `tokens` of the Core, PancakeSwap's factory and pairs, and `totalSupply` of the coin; it writes only its own storage. A coin with an odd supply above 2^128 is refused. `EncoreBook` believes Four.meme's contracts about who made a coin: whoever can change those can make up a maker.
 
+## Asking BNB Chain about the day after
+
+The first trials on BNB Chain end on 29 January 2027, and before that there can be no encore. But a node can be asked what its contracts would say on the day after. **[Be a maker for a minute](https://sontrh.github.io/encore/#/try)** does that with one `eth_simulateV1` call, which six of the eight public nodes of BNB Chain that we tried answer:
+
+1. A hundred makers enter their coins, on the day when the trials are over. A day later the roll is called.
+2. Four.meme's team adds [`EncoreModule`](src/EncoreModule.sol) and a kind of coin that has it.
+3. A new wallet makes a coin in Four.meme's launcher, with a proof that your browser has just made.
+
+| What is real | What is played |
+|---|---|
+| The coins, their makers, and what is in their pools at that minute | The date, as if the pools stayed as they are |
+| The book, Four.meme's launcher and PancakeSwap's pools, as they are on BNB Chain | The makers' part: none of them has entered yet, and we have nothing to do with them |
+| The proof, and every yes and no | Four.meme's part: only its team can add a module |
+
+With a hundred coins of a hundred wallets to hide among, the new coin takes 7.0 million gas, 0.00035 BNB at 0.05 gwei, the launcher's own work included. With a date for the mask it is 10.6 million, and the page checks the seal as any buyer could. Without a proof, with a proof caught from somebody else, or with a record that was used before, there is no coin. [`js/ahead.js`](js/ahead.js) puts the question together, and the page lets you copy it and ask a node yourself.
+
+A hundred is what fits: nodes work on one question for 50 million gas, and a hundred makers who enter take 31 million.
+
 ## Try it
 
+- **[Be a maker for a minute](https://sontrh.github.io/encore/#/try)**: real coins, and answers from the contracts on BNB Chain, as told [above](#asking-bnb-chain-about-the-day-after). If you made a coin that is on trial, your wallet's address finds it.
 - **[The rehearsal](https://sontrh.github.io/encore/#/rehearsal)**: you and twenty made-up makers. The page runs the contracts of `src/` in an EVM of its own. Four.meme and PancakeSwap are stand-ins there ([`StandIn.sol`](test/support/StandIn.sol)). You can try to cheat, and guess who made a coin. Then the masks fall, by a real number of drand's: that is the one thing the page gets from outside.
-- **[On BNB Chain](https://sontrh.github.io/encore/#/live)**: real coins on trial, what their pools held on average since it began, and which of them would pass if it ended now. Nothing to sign, nothing to pay.
+- **[The trials](https://sontrh.github.io/encore/#/live)**: real coins on trial, what their pools held on average since it began, and which of them would pass if it ended now. Nothing to sign, nothing to pay.
 - **[For makers](https://sontrh.github.io/encore/#/makers)** on BNB Testnet: make a coin that lives, enter it, and come back from another wallet. This runs on a copy of OpenFour that Four.meme's own [developer kit](https://github.com/four-meme-community/openfour-docs) makes, because only they can add a module to theirs. The money is play money, the page mints it, and a month lasts ten minutes. You only need a little [test BNB](https://docs.bnbchain.org/bnb-smart-chain/developers/faucet/) for gas. Twenty stand-in makers are in the book there. All of them are ours: they show how it works, and are no crowd to hide in.
 - **[Check a coin](https://sontrh.github.io/encore/#/coin)**: who stands behind it, out of how many, and the proof once more.
 
@@ -185,15 +217,15 @@ forge test --match-path "test/fork/*"      # against the real Four.meme, on copi
 ```
 
 - **The contracts**, 73 tests: the trial, the roll, the proof, the mask and the module. Proofs come from the page's code and from a second prover written in Solidity. Some of the tests draw random numbers: honest proofs, proofs with one byte changed, and pools traded at random, whose averages are worked out a second way.
-- **The JavaScript**, 14 tests: records, proofs, and the seal of a mask, with one that will not open and one with the wrong secret inside.
+- **The JavaScript**, 18 tests: nodes that hang, records, proofs, who gets into the crowd, and the seal of a mask, with one that will not open and one with the wrong secret inside.
 - **On copies of BNB Testnet and BNB Chain**, 6 tests: the whole story on Four.meme's real OpenFour with PancakeSwap's real pools, the cost of a fake record, and real coins of both launchers, living and dead.
-- **End to end**, with a real browser: `npm run e2e` plays the rehearsal, looks at the trials on BNB Chain, and then plays the whole site on a copy of BNB Testnet, with the same scripts that deploy the real thing. In both plays it waits until a mask falls. The wallet in it treats the page as MetaMask does, and its owner says no half way, closes the page, and picks the wrong account.
+- **End to end**, with a real browser: `npm run e2e` plays the rehearsal, looks at the trials on BNB Chain, makes a coin among real ones there and tries five ways to cheat, and then plays the whole site on a copy of BNB Testnet, with the same scripts that deploy the real thing. In the rehearsal and on the copy it waits until a mask falls. The wallet in it treats the page as MetaMask does, and its owner says no half way, closes the page, and picks the wrong account.
 - **Do the tests notice?** The contracts were broken on purpose in 75 ways, one at a time: a missing equation in the proof, a record used twice, an average taken the wrong way round. The tests caught every one.
 
 ## Limits, and how it could be misused
 
 - **It has not been audited.** The book on BNB Chain never holds any money.
-- **On BNB Chain there is no encore yet**, only on BNB Testnet. The first trials end on 29 January 2027. Then at least 16 coins have to be entered by the wallets that made them, and nobody but their makers can do that.
+- **On BNB Chain there is no encore yet**, only on BNB Testnet, and as [a question](#asking-bnb-chain-about-the-day-after). The first trials end on 29 January 2027. Then at least 16 coins have to be entered by the wallets that made them, and nobody but their makers can do that.
 - **It is a record, not a promise.** An encore says that somebody whose coin lived stands behind this one. The next coin may still die, or be a scam. The page of a coin says so, right under the stamp.
 - **It never hides a bad record, but it cannot show one either.** Whoever has only dead coins cannot vouch. Whoever has a living one and ten dead ones can, and the dead ones do not show. A coin without an encore means nothing: everybody starts with none.
 - **A record can be sold.** It is a secret number. A buyer gets one encore out of it, and has to trust the seller not to use it first.
@@ -213,6 +245,16 @@ forge test --match-path "test/fork/*"      # against the real Four.meme, on copi
 In Encore a coin's own pool decides, and goes on deciding every day. The record is one that took a month and real money to earn, it is used up by using it, and the next one has to be earned again.
 
 [Topeng](https://github.com/irham3/topeng), another entry in this track, had the same wish at the same time: a maker shows from a new wallet that earlier launches of theirs sold out. It counts launches that were made with its own preset, in tiers, and a tier is lost if the next launch does not sell out. Encore works for the coins that exist already, asks whether they are still alive a month later, needs no circuit and no BN254, and lets the mask fall.
+
+[Receipts](https://github.com/KingClaszzz/receipts), also in this track, hides a wallet's past on Four.meme as well, and names Encore as the closest idea. The two answer different people. Receipts is for traders: "I held", "I came early", and the first minutes of a launch for those who did. Encore is for makers: "a coin of mine lived". Three things follow from that:
+
+| | Receipts | Encore |
+|---|---|---|
+| Who says that you belong | A list for each month, worked out off the chain from public trades. Anybody can work it out again | The contract, from the pool's own averages. There is no list |
+| What a record costs to fake | By its own account little: a few small buys held for an hour earn a pass | A coin with real money in its pool for a month, and [22% of it gone for good](#what-counts-as-living) |
+| Does it stay hidden | Always | Always, or until a date that nobody can move |
+
+Receipts does without a line in a book, which Encore needs, so nobody has to enter anything and its crowds are there already. Its proofs rest on BN254, which Encore avoids.
 
 **Prior work.** All of this was made for the hackathon, in December 2026. The proof in [`src/lib/`](src/lib) is shared with [Long Straw](https://github.com/sontrh/long-straw), our entry in the Flap track, a raffle whose winners stay secret, and the seal in [`js/seal.js`](js/seal.js) with [Embargo](https://github.com/sontrh/embargo), our entry in the NEAR track, trading records that open by themselves. The seal is verifiable encryption by cut and choose ([Camenisch and Damgård 1999](https://eprint.iacr.org/1999/008)) into [drand's time lock](https://eprint.iacr.org/2023/189), an idea that [Verifiable Timed Signatures](https://eprint.iacr.org/2020/1563) had for signatures. Everything that is not ours is listed under [License](#license).
 
@@ -264,7 +306,7 @@ The first encore there, made on the same day through the site, in a real browser
 | `src/EncoreModule.sol` | the OpenFour module |
 | `src/lib/` | the proof, the curve's precompiles, and storage for long papers |
 | `src/openfour/` | OpenFour's interfaces, unchanged |
-| `js/` | the prover, records, masks (`mask.js`, `seal.js`, `drand.js`) and chain access, used by the site, the bots and the tests |
+| `js/` | the prover, records, masks (`mask.js`, `seal.js`, `drand.js`), chain access, and the question to BNB Chain (`ahead.js`), used by the site, the bots and the tests |
 | `bot/` | `mainnet.mjs` puts the book on BNB Chain and starts trials, `deploy.mjs` deploys to the test network, `roll.mjs` calls the roll, `cast.mjs` fills the test network's book |
 | `web/` | the site: no framework, no server, no tracking |
 

@@ -21,7 +21,9 @@
         "floor": "5000"
       }
     },
-    "book": "0x222c78DF07aA1E7d660267F388fd5aC37C2Fe585"
+    "book": "0x222c78DF07aA1E7d660267F388fd5aC37C2Fe585",
+    "core": "0xebe7b6C1089D9F72aD07f34E36d898e44E5e27f3",
+    "standard": "1778027615722"
   },
   "97": {
     "name": "BNB Testnet",

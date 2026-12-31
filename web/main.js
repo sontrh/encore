@@ -21,6 +21,7 @@ async function route() {
   document.querySelectorAll("nav a").forEach((link) => link.toggleAttribute("aria-current", link.hash === `#/${name}`));
   scrollTo(0, 0);
   try {
+    if (view === "try") leave = (await import("./try.js")).startTrying($("#try-page"));
     if (view === "rehearsal") leave = (await import("./rehearsal.js")).startRehearsal($("#play"));
     if (view === "coin") await (await import("./coin.js")).coinPage($("#coin-page"), argument);
     if (view === "book") await (await import("./book.js")).bookPage($("#book-page"));

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { decodeAbiParameters } from "viem";
+import { castFrom } from "../../js/ahead.js";
 import { checkVouch, crowdOf, messageFor, MIN_CROWD, scopeOf, vouchFor } from "../../js/book.js";
 import { bytesToHex, hexToBytes, randomScalar } from "../../js/curve.js";
 import { encodeParams } from "../../js/openfour.js";
@@ -52,4 +53,13 @@ test("the module gets one tuple, as OpenFour wants it", () => {
   const [{ a, b, c }] = decodeAbiParameters([{ type: "tuple", components: [{ type: "uint256", name: "a" }, { type: "uint256", name: "b" }, { type: "bytes", name: "c" }] }], params);
   assert.deepEqual([a, b, c], [3n, 1_800_000_000n, "0xc0de"]);
   assert.equal(BigInt(params.slice(0, 66)), 32n, "an offset comes first");
+});
+
+test("a crowd of real coins: the strongest, one for each maker, and the visitor's own", () => {
+  const coin = (token, maker, held, own = 10n) => ({ token, maker, held, own, least: 100n, most: 50n });
+  const trials = [coin("a", "0xAA", 150n), coin("b", "0xAA", 900n), coin("c", "0xBB", 99n), coin("d", "0xCC", 300n), coin("e", "0xDD", 800n, 51n), coin("f", "0xEE", 200n), coin("g", "0xee", 100n)];
+  const names = (...args) => castFrom(trials, ...args).map(({ token }) => token).join("");
+  assert.equal(names(), "bdfg", "not c, which is too poor, nor e, whose coins are back in the pool, nor a, whose maker is in already");
+  assert.equal(names(undefined, 2), "bd");
+  assert.equal(names("0xaa", 3), "bad", "both of the visitor's, and in front, so that the limit does not cut them off");
 });
