@@ -2,7 +2,7 @@
 // first trials are over. The work happens in js/ahead.js.
 import { networks } from "../js/chain.js";
 import list from "../js/on-trial.json" with { type: "json" };
-import { busy, button, copy, el, helper, logo, plural, poster, reason, short, show, toast } from "./ui.js";
+import { busy, button, copy, el, follow, helper, logo, plural, poster, reason, short, show, toast } from "./ui.js";
 
 const { explorer, book, core, rpc } = networks[56], MONTH = 30;
 const link = (address, text) => el("a", { href: `${explorer}/address/${address}`, target: "_blank", rel: "noreferrer" }, text);
@@ -12,7 +12,7 @@ export function startTrying(root) {
   const { ask, stop } = helper("try-worker.js");
   const sign = el("p.sign", { "aria-live": "polite" }), wall = el("ul.posters.crowd"), tonight = el("ul.posters.tonight");
   const stage = el("section.stage.closed", el("h2", "On stage ", el("small", "what everyone sees")), sign, tonight, wall,
-    el("p.small", "Up or down: the price now, against its average since the coin's trial began, from its own pool on PancakeSwap. None of this is advice to buy anything.")), backstage = el("section.backstage"), extra = el(".after");
+    el("p.small", "Up or down: the price now, against its average since the coin's trial began, from its own pool on PancakeSwap. Read again every 20 seconds. None of this is advice to buy anything.")), backstage = el("section.backstage"), extra = el(".after");
   show(root, stage, backstage, extra);
   const whisper = (...children) => show(backstage, el("h2", "Backstage ", el("small", "only you know")), ...children);
 
@@ -150,5 +150,6 @@ export function startTrying(root) {
       el("a.button.quiet", { href: "#/rehearsal" }, "Wait for a mask to fall, in the rehearsal")));
 
   open();
+  follow(wall, () => ask("moves"));
   return stop;
 }

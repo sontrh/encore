@@ -16,9 +16,13 @@ const acts = {
   willFall: () => ahead.willFall(),
   cheat: (name) => ahead.cheat(name),
   question: () => ahead.question(),
+  moves: () => ahead?.moves(),
 };
 
 let line = Promise.resolve();
 onmessage = ({ data: { id, name, args } }) => {
-  line = line.then(() => acts[name](...args)).then((result) => postMessage({ id, result }), (error) => postMessage({ id, error: error.shortMessage ?? error.message }));
+  const work = async () => acts[name](...args);
+  const answer = (done) => done.then((result) => postMessage({ id, result }), (error) => postMessage({ id, error: error.shortMessage ?? error.message }));
+  if (name === "moves") answer(work()); // nobody waits for these, and they hold up nobody
+  else line = answer(line.then(work));
 };

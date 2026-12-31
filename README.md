@@ -192,7 +192,7 @@ With a hundred coins of a hundred wallets to hide among, the new coin takes 7.0 
 
 A hundred is what fits: nodes work on one question for 50 million gas, and a hundred makers who enter take 31 million.
 
-Up or down, on every coin, is its price now against its average since the trial began, both from its own pool. The logos are the coins' own, as Four.meme showed them on 31 December 2026. They come with the page in one picture, so opening it asks nobody but a node. Ten are missing: one is gone, and nine we did not want to show.
+Up or down, on every coin, is its price now against its average since the trial began, both from its own pool, and read again every 20 seconds. The logos are the coins' own, as Four.meme showed them on 31 December 2026. They come with the page in one picture, so opening it asks nobody but a node. Ten are missing: one is gone, and nine we did not want to show.
 
 ## Try it
 

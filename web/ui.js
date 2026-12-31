@@ -93,6 +93,22 @@ function change(move) {
   return el(`span.move${still ? "" : move > 0 ? ".up" : ".down"}`, { title: "its price now, against its average since the trial began" }, still ? text : `${move > 0 ? "▲" : "▼"} ${text}`);
 }
 
+/** Reads the prices again every 20 seconds, for as long as the wall is on the screen. `read` gives { token: move }. */
+export function follow(wall, read) {
+  const again = () => setTimeout(async () => {
+    if (!wall.offsetParent) return; // the visitor went to another part of the page
+    const moves = document.hidden ? undefined : await read().catch(() => undefined);
+    for (const node of moves ? wall.querySelectorAll("[data-token]") : []) {
+      const old = node.querySelector(".move"), now = change(moves[node.dataset.token]);
+      if (!old || !now || old.textContent === now.textContent) continue;
+      now.classList.add("fresh");
+      old.replaceWith(now);
+    }
+    again();
+  }, 20_000);
+  again();
+}
+
 /** What the contracts' refusals mean. */
 const REASONS = {
   AlreadyEntered: "This coin is in the book already.",

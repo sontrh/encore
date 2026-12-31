@@ -2,7 +2,7 @@
 import { formatEther, getAddress, isAddress } from "viem";
 import { connect, networks, passes, readCoin, readMoves, readNames, readTrials } from "../js/chain.js";
 import list from "../js/on-trial.json" with { type: "json" };
-import { busy, button, clock, date, el, plural, poster, short, show } from "./ui.js";
+import { busy, button, clock, date, el, follow, plural, poster, short, show } from "./ui.js";
 
 const DAY = 86_400, FIRST = 60;
 const { book, explorer, monies } = networks[56] ?? {}, client = connect(56, undefined, 8_192);
@@ -41,8 +41,9 @@ export async function livePage(root) {
     ["In their burned pools, on average", `${number(sum("BNB"))} BNB and $${number(sum("USDT") + sum("USD1"))}`],
   ].map(([term, text]) => el("div", el("dt", term), el("dd", text)))),
   el("p", `The first of these trials began on ${date(began)}. Anybody can start one, and we started all of these. The makers have nothing to do with us. When the 30 days are over, the wallet that made a coin can enter it in the book. ${entered ? `So far ${plural(entered, "has", "have")} done so.` : "None has so far."} The first encore on BNB Chain needs sixteen living coins in there.`),
-  el("p.small", "Every number here comes from ", link(book, "the contract"), ", which works it out from PancakeSwap's own price sums. The bar under a coin is a third full at the least that the book asks for. Up or down is the price now, against its average since the trial began. None of this is advice to buy anything."),
+  el("p.small", "Every number here comes from ", link(book, "the contract"), ", which works it out from PancakeSwap's own price sums. The bar under a coin is a third full at the least that the book asks for. Up or down is the price now, against its average since the trial began, read again every 20 seconds. None of this is advice to buy anything."),
   el("h2", "Would pass today"), posters(good), bad.length > 0 && [el("h2", "Would not"), posters(bad)]);
+  follow(wall, async () => Object.fromEntries((await readMoves(client, coins)).map((move, i) => [coins[i].token, move])));
 }
 
 async function check(root, text) {

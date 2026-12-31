@@ -21,6 +21,10 @@ assert.ok(await page.evaluate(() => new Promise((resolve) => { const all = new I
 await page.waitForTimeout(1800); // the curtain
 await shot("try-1");
 
+// The prices are read again while the page is open: a wrong one does not stay.
+await page.evaluate(() => { document.querySelector(".crowd .move").textContent = "▲ 777%"; });
+await page.waitForFunction(() => ![...document.querySelectorAll(".crowd .move")].some((node) => node.textContent.includes("777")), undefined, { timeout: 45_000 });
+
 // A wallet that made a real coin finds itself, and a wallet that did not hears so.
 const { maker, symbol } = list.find((coin) => list.filter(({ maker }) => maker === coin.maker).length === 1);
 await page.getByLabel(/Your wallet's address/).fill("0x000000000000000000000000000000000000dEaD");

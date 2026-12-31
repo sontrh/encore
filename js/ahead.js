@@ -107,6 +107,8 @@ export async function lookAhead(client, list, { mine, size } = {}) {
   let mineNow; // the encore that was made: { requestId, maker, token, proof, record, symbol }
   return {
     coins, dead, enterAt, rollAt, living, crowd: keys.length,
+    /** The prices once more: { token: up or down }. */
+    moves: async () => Object.fromEntries((await readMoves(client, cast)).map((move, i) => [cast[i].token, move])),
     /** The question that was asked last, for whoever wants to send it to a node of their own. */
     question: () => JSON.stringify(question),
 
